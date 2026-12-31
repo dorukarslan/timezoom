@@ -1,28 +1,53 @@
 [project]
-name = "tszoom"
+name = "timezoom"
 version = "0.1.0"
-description = "Zoomable, token-budgeted time series for LLMs. Works with Claude, GPT, Mistral, Gemini and MCP."
-readme = "README.md"
+description = "Zoomable, token-efficient time series for LLMs. Works with Claude, GPT, Mistral, Gemini, LangChain and MCP."
+dynamic = ["readme"]
 license = "MIT"
 classifiers = ["Development Status :: 3 - Alpha", "Typing :: Typed"]
+authors = [{ name = "dorukarslan" }]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "tzdata; sys_platform == 'win32'"]
-keywords = ["time-series", "llm", "agents", "tool-calling", "mcp", "telemetry", "tokens"]
+keywords = ["time-series", "llm", "agents", "tool-calling", "langchain", "mcp", "telemetry", "tokens"]
+
+[project.urls]
+Repository = "https://github.com/dorukarslan/timezoom"
+Documentation = "https://github.com/dorukarslan/timezoom/tree/main/docs"
+Changelog = "https://github.com/dorukarslan/timezoom/blob/main/CHANGELOG.md"
+Issues = "https://github.com/dorukarslan/timezoom/issues"
 
 [project.optional-dependencies]
 cli = ["pandas>=2.0"]
+langchain = ["langchain-core>=1.0"]
 mcp = ["pandas>=2.0", "mcp>=2.0"]
-dev = ["pandas>=2.0", "mcp>=2.0", "mypy", "pytest", "ruff", "tiktoken"]
+dev = ["pandas>=2.0", "mcp>=2.0", "langchain>=1.0", "mypy", "pytest", "ruff", "tiktoken"]
 
 [project.scripts]
-tszoom = "tszoom.cli:main"
+timezoom = "timezoom.cli:main"
 
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/tszoom"]
+packages = ["src/timezoom"]
+
+# PyPI does not resolve relative links, so they become absolute in the published README.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(src|srcset)="(docs/[^"]+)"'
+replacement = '\1="https://raw.githubusercontent.com/dorukarslan/timezoom/main/\2"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = 'href="((?!http|#)[^"]+)"'
+replacement = 'href="https://github.com/dorukarslan/timezoom/blob/main/\1"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\(((?!http|#)[^)]+)\)'
+replacement = '](https://github.com/dorukarslan/timezoom/blob/main/\1)'
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "examples"]
@@ -42,5 +67,5 @@ warn_unused_ignores = true
 warn_redundant_casts = true
 
 [[tool.mypy.overrides]]
-module = ["pandas.*", "mcp.*", "mcp_types.*"]
+module = ["pandas.*", "mcp.*", "mcp_types.*", "langchain_core.*"]
 ignore_missing_imports = true

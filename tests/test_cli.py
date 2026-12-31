@@ -7,13 +7,13 @@ import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from tszoom.cli import main
+from timezoom.cli import main
 
 
 def test_mcp_round_trip_over_stdio(tmp_path):
     csv = tmp_path / "d.csv"
     csv.write_text("time,x\n" + "\n".join(f"2026-01-01T00:00:{i:02d},{i}" for i in range(60)))
-    code = "from tszoom.cli import main; main()"
+    code = "from timezoom.cli import main; main()"
     env = {"PYTHONPATH": "src"}
     params = StdioServerParameters(command=sys.executable, args=["-c", code, str(csv), "--mcp"], env=env)
 
@@ -34,13 +34,13 @@ def test_mcp_round_trip_over_stdio(tmp_path):
 def test_prints_a_window(tmp_path, monkeypatch, capsys):
     csv = tmp_path / "d.csv"
     csv.write_text("time,x\n1767225600,1\n1767225660,5\n")
-    monkeypatch.setattr(sys, "argv", ["tszoom", str(csv), "--zoom", "start", "end"])
+    monkeypatch.setattr(sys, "argv", ["timezoom", str(csv), "--zoom", "start", "end"])
     main()
     assert "@2026-01-01 00:00\n1\n5" in capsys.readouterr().out
 
 
 def test_missing_file_is_a_usage_error(monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", ["tszoom", "no-such-file.csv"])
+    monkeypatch.setattr(sys, "argv", ["timezoom", "no-such-file.csv"])
     with pytest.raises(SystemExit):
         main()
     assert "no-such-file.csv" in capsys.readouterr().err

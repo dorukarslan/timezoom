@@ -3,7 +3,7 @@
 import pytest
 import vehicle_day
 
-from tszoom import Lens
+from timezoom import Lens
 
 
 @pytest.fixture(scope="session")

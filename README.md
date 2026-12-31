@@ -1,7 +1,7 @@
-<h1 align="center">tszoom</h1>
+<h1 align="center">TimeZoom</h1>
 
 <p align="center">
-  <b>Zoomable, token-budgeted time series for LLMs</b><br>
+  <b>Zoomable, token-efficient time series for LLMs</b><br>
   Your model gets the whole picture first, then zooms in until it sees raw samples.
 </p>
 
@@ -16,20 +16,20 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-the-model-sees">What the model sees</a> ·
   <a href="#how-it-works">How it works</a> ·
-  <a href="#use-it-with-any-model">Any model</a> ·
+  <a href="#use-it-in-your-app">In your app</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
-  <a href="#api">API</a>
+  <a href="docs/README.md">Documentation</a>
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-  <img width="100%" alt="Animated walk-through. An overview of 8 hours reports a voltage minimum of 303.7 V at 12:43:21. Zooming to 30 minutes and then to 25 seconds shows four raw samples near 304 V. The three answers cost 3,026 tokens; the recording as CSV costs 976,517." src="docs/hero-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
+  <img width="100%" alt="Animated walk-through. An overview of 8 hours reports a voltage minimum of 303.7 V at 12:43:21. Zooming to 30 minutes and then to 25 seconds shows four raw samples near 304 V. The three answers cost 3,026 tokens; the recording as CSV costs 976,517." src="docs/images/hero-light.svg">
 </picture>
 
 <p align="center"><i>Four seconds of trouble in an eight-hour recording, found in three calls. The calls are scripted;
 the answers and token counts are real output for the <a href="examples/vehicle_day.py">synthetic example recording</a>.</i></p>
 
-## Why tszoom
+## Why TimeZoom
 
 Telemetry, metrics, sensor logs, prices: agents meet time series everywhere, and the usual ways to hand them
 over all hurt.
@@ -41,20 +41,19 @@ over all hurt.
 | **Only statistics** | The model knows *that* something happened, but not what else moved at that moment |
 | **The last N rows** | The model answers confidently about data it never saw |
 
-`tszoom` treats a recording like a map. The model starts zoomed out, sees where something happens, and spends
+`timezoom` treats a recording like a map. The model starts zoomed out, sees where something happens, and spends
 tokens only there.
 
 ## Quick start
 
-Not on PyPI yet. From a clone of this repository:
-
 ```bash
-pip install -e .          # the library, needs only numpy
-pip install -e ".[mcp]"   # plus the command line and the MCP server
+pip install timezoom                # the library, needs only numpy
+pip install "timezoom[langchain]"   # plus LangChain tools
+pip install "timezoom[mcp]"         # plus the command line and the MCP server
 ```
 
 ```python
-from tszoom import Lens
+from timezoom import Lens
 
 # df: a pandas DataFrame with a DatetimeIndex and one column per signal
 lens = Lens(df, units={"speed": "km/h", "motor_temp": "°C", "pack_voltage": "V"})
@@ -72,8 +71,8 @@ Every method returns plain text that fits the token budget (1,500 by default).
 Plain text, dense enough to be cheap and explicit enough to be read correctly. This is part of a real overview:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/anatomy-dark.svg">
-  <img width="100%" alt="Annotated overview text. It states a 15-minute data gap, gives exact statistics with times, and shows a timeline whose rows become shorter while the motor overheats." src="docs/anatomy-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/anatomy-dark.svg">
+  <img width="100%" alt="Annotated overview text. It states a 15-minute data gap, gives exact statistics with times, and shows a timeline whose rows become shorter while the motor overheats." src="docs/images/anatomy-light.svg">
 </picture>
 
 The other three tools answer the questions that usually come next.
@@ -114,20 +113,20 @@ pack_voltage [V]|386.55 [385.1..387.8]|378.26 [377.4..379.2]|-9.8 sd
 ## How it works
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/flow-dark.svg">
-  <img width="100%" alt="Architecture. Signals are loaded into a Lens inside your process. It offers four tools: ts_overview, ts_zoom, ts_find and ts_compare. Any LLM sends a tool call and receives a short text answer within the budget." src="docs/flow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-dark.svg">
+  <img width="100%" alt="Architecture. Signals are loaded into a Lens inside your process. It offers four tools: ts_overview, ts_zoom, ts_find and ts_compare. Any LLM sends a tool call and receives a short text answer within the budget." src="docs/images/flow-light.svg">
 </picture>
 
 The full recording never leaves your process. The model only receives the answers to its calls.
 
 ### Rows go where the signal changes
 
-`tszoom` starts with a single row for the whole window. It then keeps making the cut that explains the most
+`timezoom` starts with a single row for the whole window. It then keeps making the cut that explains the most
 remaining variance, until the token budget is used up:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/cuts-dark.svg">
-  <img width="100%" alt="Motor temperature over 8 hours, described with 1, 4, 10 and 24 rows. With 24 rows the steps follow the signal closely, including a short temperature peak." src="docs/cuts-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cuts-dark.svg">
+  <img width="100%" alt="Motor temperature over 8 hours, described with 1, 4, 10 and 24 rows. With 24 rows the steps follow the signal closely, including a short temperature peak." src="docs/images/cuts-light.svg">
 </picture>
 
 A cut either separates two levels or isolates a short burst. Signals are normalized, so volts and percentages
@@ -136,8 +135,8 @@ count equally, and cuts are shared, so every row lines up across all signals.
 That is the difference to resampling. Same data, same 300 tokens:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/buckets-dark.svg">
-  <img width="100%" alt="Server load with short bursts, described twice in 297 tokens. Fixed buckets smear the bursts, error 0.75. tszoom follows them closely, error 0.10." src="docs/buckets-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/buckets-dark.svg">
+  <img width="100%" alt="Server load with short bursts, described twice in 297 tokens. Fixed buckets smear the bursts, error 0.75. timezoom follows them closely, error 0.10." src="docs/images/buckets-light.svg">
 </picture>
 
 ### Nothing is written twice
@@ -149,18 +148,59 @@ is written again.
 300 exact samples per signal, in o200k_base tokens:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/raw-dark.svg">
-  <img width="100%" alt="Tokens for 300 exact samples per signal. One signal: JSON 7,801, TOON-style 5,665, clock on each row 2,960, tszoom 1,436. Six signals: 19,501, 10,560, 8,156 and 6,633." src="docs/raw-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/raw-dark.svg">
+  <img width="100%" alt="Tokens for 300 exact samples per signal. One signal: JSON 7,801, TOON-style 5,665, clock on each row 2,960, timezoom 1,436. Six signals: 19,501, 10,560, 8,156 and 6,633." src="docs/images/raw-light.svg">
 </picture>
 
 JSON and the TOON-style table carry full timestamps. With more signals the values dominate, so the gap narrows.
 
 ### Holes are reported
 
-A summary that hides its own holes invites wrong conclusions. `tszoom` reports gaps, counts ignored missing
+A summary that hides its own holes invites wrong conclusions. `timezoom` reports gaps, counts ignored missing
 values, and says when signals or rows were left out to fit the budget.
 
-## Use it with any model
+## Use it in your app
+
+TimeZoom never calls a model. It turns your data into text, and your app decides where that text goes. That
+is why it works with any model and any framework, and why switching models changes nothing here.
+
+### Put the text in a prompt
+
+One line, no tool calls. Works anywhere you can send a string:
+
+```python
+prompt = f"Summarize this run for the athlete:\n{Lens(run).overview()}"
+```
+
+### Return it from your own functions
+
+Your chatbot already has a function that loads data? Return the compact text instead of the raw rows:
+
+```python
+@tool  # LangChain's decorator here; any framework works the same way
+def heart_rate(day: str) -> str:
+    """The user's heart rate on one day."""
+    return Lens(load_heart_rate(day), budget=800).overview()
+```
+
+### Let the model zoom, with LangChain
+
+`langchain_tools` gives an agent the overview, zoom, find and compare tools for one `Lens`:
+
+```python
+from langchain.agents import create_agent
+from timezoom.langchain import langchain_tools
+
+agent = create_agent(model, tools=langchain_tools(lens))
+```
+
+`model` can be any LangChain chat model that supports tool calling.
+[`examples/langchain_chatbot.py`](examples/langchain_chatbot.py) switches models in the middle of a conversation.
+
+In an app with many users, build one `Lens` per user or request. A model can only reach the data in the `Lens`
+it was given.
+
+### Let the model zoom, with a provider's SDK
 
 `lens.tools(provider)` returns ready-made tool definitions. `lens.call(name, arguments)` runs a call.
 
@@ -213,14 +253,14 @@ Error: unknown signal(s) temp. Available: speed, soc, motor_temp, pack_voltage, 
 Point any MCP client at a CSV or Parquet file. For Claude Code:
 
 ```bash
-claude mcp add my-data -- tszoom /path/to/data.csv --mcp
+claude mcp add my-data -- timezoom /path/to/data.csv --mcp
 ```
 
 ### From the command line
 
 ```bash
-tszoom data.csv                          # print the overview
-tszoom data.csv --zoom 12:30 13:00       # print a window
+timezoom data.csv                          # print the overview
+timezoom data.csv --zoom 12:30 13:00       # print a window
 ```
 
 ## Recipes
@@ -256,8 +296,8 @@ lens = Lens(df, budget=2000, count_tokens=lambda text: len(encoding.encode(text)
 How much of the signal survives in a 1,000-token timeline?
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/loss-dark.svg">
-  <img width="100%" alt="Error at equal token cost, lower is better. Vehicle day: tszoom 0.17, fixed buckets 0.41. Server load: 0.13 and 0.56. Random walk: 0.10 and 0.16. Steady sine: 0.16 and 0.20." src="docs/loss-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/loss-dark.svg">
+  <img width="100%" alt="Error at equal token cost, lower is better. Vehicle day: timezoom 0.17, fixed buckets 0.41. Server load: 0.13 and 0.56. Random walk: 0.10 and 0.16. Steady sine: 0.16 and 0.20." src="docs/images/loss-light.svg">
 </picture>
 
 The advantage is large when activity comes in bursts and small when a signal changes steadily.
@@ -285,6 +325,8 @@ python benchmarks/figures.py    # the pictures
 
 ## API
 
+The essentials. The [documentation](docs/README.md) covers data formats, the answer format, integrations and errors.
+
 | Method | Purpose |
 |---|---|
 | `Lens(data, units, tz, budget, count_tokens)` | Load a DataFrame or `{name: (times, values)}` |
@@ -303,15 +345,17 @@ seconds.
 
 ## Limits
 
+- **Events need aggregation first.** Orders, payments or clicks are not measurements. Resample them to counts and
+  sums, as shown in [Loading data](docs/loading-data.md#events-aggregate-them-first).
 - Data must fit in memory. Query your database first, then build a `Lens`.
 - `compare` reports shifts in baseline standard deviations. That ranks signals; it is not a significance test.
 - There is no forecasting and no automatic diagnosis. The model does the reasoning.
-- If you need arbitrary analysis, let the model write code in a sandbox. `tszoom` is for cases where you want
+- If you need arbitrary analysis, let the model write code in a sandbox. `timezoom` is for cases where you want
   predictable cost and no code execution.
 
 ## Roadmap
 
-- [ ] Accuracy benchmark: do models answer better with tszoom than with CSV, JSON, TOON or fixed buckets?
+- [ ] Accuracy benchmark: do models answer better with timezoom than with CSV, JSON, TOON or fixed buckets?
 - [ ] Direct sources for TimescaleDB, InfluxDB and Prometheus
 - [ ] Search for moments that resemble a given window
 - [ ] Check the numbers in a model's answer against the raw data
@@ -335,9 +379,10 @@ ruff check . && ruff format --check . && mypy && pytest
 | `budget.py` | Token limit, and the search for the most detail that fits |
 | `timestamps.py`, `time_parsing.py`, `formatting.py` | Time conversion, time expressions, numbers and clocks |
 | `tools.py` | Tool definitions per provider, and execution of calls |
+| `langchain.py` | LangChain tools |
 | `cli.py`, `mcp_server.py` | Command line and MCP server |
 
-All paths are relative to `src/tszoom/`. To support another provider, add one function to `tools.py`.
+All paths are relative to `src/timezoom/`. To support another provider, add one function to `tools.py`.
 
 ## License
 

@@ -1,4 +1,4 @@
-"""Command line: ``tszoom data.csv`` prints an overview, ``--mcp`` serves the file."""
+"""Command line: ``timezoom data.csv`` prints an overview, ``--mcp`` serves the file."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def read_table(path: str, time_column: str | None = None) -> pd.DataFrame:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="tszoom", description="Zoomable time series for LLMs")
+    parser = argparse.ArgumentParser(prog="timezoom", description="Zoomable time series for LLMs")
     parser.add_argument("file", help="CSV or Parquet file, one column per signal")
     parser.add_argument("--time", help="timestamp column (default: DatetimeIndex or first column)")
     parser.add_argument("--tz", default="UTC", help="time zone for reading and showing times")

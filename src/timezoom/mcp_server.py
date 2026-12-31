@@ -34,7 +34,7 @@ def build_server(lens: Lens, version: str) -> Server:
             {"content": [{"type": "text", "text": text}], "isError": is_error}
         )
 
-    return Server("tszoom", version=version, on_list_tools=list_tools, on_call_tool=call_tool)
+    return Server("timezoom", version=version, on_list_tools=list_tools, on_call_tool=call_tool)
 
 
 async def serve(lens: Lens, version: str) -> None:
