@@ -40,10 +40,12 @@ start|motor_temp|ignition
 
 From top to bottom:
 
-1. **Window**: start, end, time zone, duration and number of samples.
+1. **Window**: start, end, time zone, duration and number of samples. If a request reached beyond the recording, it
+   adds `no data before the start` or `no data after the end`.
 2. **Gaps** shared by all signals. A gap that affects one signal is listed with that signal.
 3. **Statistics** per signal, from all raw samples. `@` gives the time of an extreme value.
-4. **Timeline**: a row lasts until the next row starts. The date is written only when it changes.
+4. **Timeline**: a row lasts until the next row starts. The date is written only when it changes. In the hour that
+   happens twice when clocks go back, times carry their UTC offset, such as `02:30+02:00`.
 
 In a timeline cell, `95.2[73.6..109.2]` means a mean of 95.2 with values between 73.6 and 109.2. The range is left
 out when it is at most 5% of the signal's span in this view. `-` means no data. For states,

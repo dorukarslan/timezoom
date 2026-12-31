@@ -6,7 +6,6 @@ from collections.abc import Sequence
 from datetime import tzinfo
 
 from ..budget import TokenBudget
-from ..formatting import format_window
 from ..series import Series
 from ..timestamps import Window
 from .raw import render_raw
@@ -19,10 +18,16 @@ _USEFUL_CUTS = 8  # drop columns rather than show a timeline with fewer cuts
 
 
 def render_window(
-    signals: Sequence[Series], window: Window, tz: tzinfo, budget: TokenBudget, *, allow_raw: bool
+    label: str,
+    signals: Sequence[Series],
+    window: Window,
+    tz: tzinfo,
+    budget: TokenBudget,
+    *,
+    allow_raw: bool,
 ) -> str:
     samples = sum(len(signal) for signal in signals)
-    heading = f"{format_window(window, tz)} | {samples} samples"
+    heading = f"{label} | {samples} samples"
     if not samples:
         return f"{heading}\nNo samples in this window."
     if allow_raw and samples <= budget.limit:  # each sample costs at least one token
@@ -36,7 +41,7 @@ def _render_summary(
     heading: str, signals: Sequence[Series], window: Window, tz: tzinfo, budget: TokenBudget
 ) -> str:
     """Statistics in up to half of the budget, and a timeline in the rest."""
-    statistics = StatisticsView.create(heading, signals, tz, budget)
+    statistics = StatisticsView.create(heading, signals, window, tz, budget)
     top = budget.half().largest_fit(statistics.render, len(signals)) or statistics.heading
 
     max_rows = min(_MAX_ROWS, budget.limit // _MIN_TOKENS_PER_ROW)

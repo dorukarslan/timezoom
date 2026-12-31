@@ -85,7 +85,7 @@ def build_grid(signals: Sequence[Series], window: Window) -> Grid:
     shape = (len(signals), cells)
     grid = Grid(
         cell_size=cell_size,
-        edges=(first_cell + np.arange(cells + 1)) * cell_size,
+        edges=np.maximum((first_cell + np.arange(cells + 1)) * cell_size, window.start),
         counts=np.zeros(shape),
         sums=np.zeros(shape),
         lows=np.full(shape, np.inf),
