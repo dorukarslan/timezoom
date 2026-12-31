@@ -1,0 +1,126 @@
+"""Small text building blocks shared by all views."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Sequence
+from datetime import date, datetime, tzinfo
+
+import numpy as np
+
+from .series import Series
+from .timestamps import MICROSECOND, MILLISECOND, MINUTE, SECOND, Window, from_ns
+
+TimeFormatter = Callable[[int], str]
+
+_SIGNIFICANT_DIGITS = 3
+_LARGEST_EXACT_INTEGER = 1e15
+_DURATION_UNITS = (("d", 86400), ("h", 3600), ("m", 60), ("s", 1))
+_GAPS_LISTED = 3
+
+
+def join_row(cells: Iterable[str]) -> str:
+    return "|".join(cells)
+
+
+def decimals_for(spread: float) -> int:
+    """Decimals that resolve a signal's spread to three significant digits."""
+    if spread <= 0:
+        return _SIGNIFICANT_DIGITS
+    return int(np.clip(_SIGNIFICANT_DIGITS - 1 - np.floor(np.log10(spread)), 0, 9))
+
+
+def format_number(value: float, decimals: int) -> str:
+    """Round, then drop trailing zeros and a negative zero."""
+    text = f"{value:.{decimals}f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return "0" if text == "-0" else text
+
+
+def format_exact(value: float) -> str:
+    """Shortest text that reads back as the same number."""
+    value = float(value)
+    if value.is_integer() and abs(value) < _LARGEST_EXACT_INTEGER:
+        return str(int(value))
+    return repr(value)
+
+
+def format_duration(ns: float) -> str:
+    """The two largest units: ``4m38s``, ``7h59m``, ``2.5s``."""
+    seconds = ns / SECOND
+    if seconds < 1:
+        return f"{seconds * 1000:g}ms"
+    if seconds < 60:
+        return f"{seconds:.3g}s"
+    remaining = round(seconds)
+    parts = []
+    for unit, size in _DURATION_UNITS:
+        amount, remaining = divmod(remaining, size)
+        if amount:
+            parts.append(f"{amount}{unit}")
+    return "".join(parts[:2])
+
+
+def format_window(window: Window, tz: tzinfo) -> str:
+    start, end = (f"{from_ns(ns, tz):%Y-%m-%d %H:%M:%S}" for ns in window)
+    return f"{start} to {end} ({tz}, {format_duration(window.duration)})"
+
+
+def format_gaps(gaps: Sequence[Window], format_time: TimeFormatter) -> str:
+    longest = sorted(gaps, key=lambda gap: -gap.duration)[:_GAPS_LISTED]
+    listed = [
+        f"{format_time(gap.start)}-{format_time(gap.end)} ({format_duration(gap.duration)})"
+        for gap in sorted(longest)
+    ]
+    qualifier = ", longest" if len(gaps) > _GAPS_LISTED else ""
+    return f"{len(gaps)} data gap(s){qualifier}: {', '.join(listed)}"
+
+
+def clock_resolution(signals: Iterable[Series]) -> int:
+    """The coarsest clock unit that still shows every timestamp exactly."""
+    signals = list(signals)
+    for unit in (MINUTE, SECOND, MILLISECOND):
+        if all((signal.times % unit == 0).all() for signal in signals):
+            return unit
+    return MICROSECOND
+
+
+def format_clock(moment: datetime, resolution: int) -> str:
+    if resolution % MINUTE == 0:
+        return f"{moment:%H:%M}"
+    if resolution % SECOND == 0:
+        return f"{moment:%H:%M:%S}"
+    timespec = "milliseconds" if resolution % MILLISECOND == 0 else "microseconds"
+    return moment.time().isoformat(timespec)
+
+
+class RunningClock:
+    """Formats consecutive times, writing the date only when it changes."""
+
+    def __init__(self, tz: tzinfo, resolution: int):
+        self._tz = tz
+        self._resolution = resolution
+        self._last_date: date | None = None
+
+    def __call__(self, ns: int) -> str:
+        moment = from_ns(ns, self._tz)
+        text = format_clock(moment, self._resolution)
+        if moment.date() == self._last_date:
+            return text
+        self._last_date = moment.date()
+        return f"{moment:%Y-%m-%d} {text}"
+
+
+def standalone_clock(signals: Sequence[Series], tz: tzinfo) -> TimeFormatter:
+    """Formats isolated times, with the date only if the samples span several days."""
+    resolution = clock_resolution(signals)
+    filled = [signal for signal in signals if len(signal)]
+    first_day = from_ns(min(signal.times[0] for signal in filled), tz).date()
+    last_day = from_ns(max(signal.times[-1] for signal in filled), tz).date()
+
+    def format_time(ns: int) -> str:
+        moment = from_ns(ns, tz)
+        text = format_clock(moment, resolution)
+        return text if first_day == last_day else f"{moment:%Y-%m-%d} {text}"
+
+    return format_time

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 290" role="img" aria-label="Information lost at equal token cost. tszoom is lower on all four data sets." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"><style>.m{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,monospace;white-space:pre}</style><path d="M240.0 46.0L240.0 246.0" fill="none" stroke="#d8dee4" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round" opacity="1.0"/>
+<text x="240.0" y="270.0" font-size="14" fill="#59636e" font-weight="400" text-anchor="middle">0</text>
+<path d="M540.0 46.0L540.0 246.0" fill="none" stroke="#d8dee4" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round" opacity="1.0"/>
+<text x="540.0" y="270.0" font-size="14" fill="#59636e" font-weight="400" text-anchor="middle">0.2</text>
+<path d="M840.0 46.0L840.0 246.0" fill="none" stroke="#d8dee4" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round" opacity="1.0"/>
+<text x="840.0" y="270.0" font-size="14" fill="#59636e" font-weight="400" text-anchor="middle">0.4</text>
+<path d="M1140.0 46.0L1140.0 246.0" fill="none" stroke="#d8dee4" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round" opacity="1.0"/>
+<text x="1140.0" y="270.0" font-size="14" fill="#59636e" font-weight="400" text-anchor="middle">0.6</text>
+<text x="216.0" y="77.0" font-size="16" fill="#1f2328" font-weight="400" text-anchor="end">Vehicle day, 6 signals</text>
+<path d="M501.7 72.0L858.1 72.0" fill="none" stroke="#e4e8ec" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="1.0"/>
+<circle cx="858.1" cy="72" r="8" fill="#b3bac2" stroke="#ffffff" stroke-width="2"/>
+<text x="874.1" y="77.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="start">0.41</text>
+<circle cx="501.7" cy="72" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="485.7" y="77.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="end">0.17</text>
+<text x="216.0" y="127.0" font-size="16" fill="#1f2328" font-weight="400" text-anchor="end">Server load with bursts</text>
+<path d="M435.0 122.0L1073.2 122.0" fill="none" stroke="#e4e8ec" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="1.0"/>
+<circle cx="1073.2" cy="122" r="8" fill="#b3bac2" stroke="#ffffff" stroke-width="2"/>
+<text x="1089.2" y="127.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="start">0.56</text>
+<circle cx="435.0" cy="122" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="419.0" y="127.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="end">0.13</text>
+<text x="216.0" y="177.0" font-size="16" fill="#1f2328" font-weight="400" text-anchor="end">Random walk</text>
+<path d="M393.4 172.0L474.7 172.0" fill="none" stroke="#e4e8ec" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="1.0"/>
+<circle cx="474.7" cy="172" r="8" fill="#b3bac2" stroke="#ffffff" stroke-width="2"/>
+<text x="490.7" y="177.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="start">0.16</text>
+<circle cx="393.4" cy="172" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="377.4" y="177.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="end">0.10</text>
+<text x="216.0" y="227.0" font-size="16" fill="#1f2328" font-weight="400" text-anchor="end">Steady sine</text>
+<path d="M483.8 222.0L537.8 222.0" fill="none" stroke="#e4e8ec" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="1.0"/>
+<circle cx="537.8" cy="222" r="8" fill="#b3bac2" stroke="#ffffff" stroke-width="2"/>
+<text x="553.8" y="227.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="start">0.20</text>
+<circle cx="483.8" cy="222" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="467.8" y="227.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="end">0.16</text>
+<text x="240.0" y="24.0" font-size="14.5" fill="#59636e" font-weight="400" text-anchor="start">Error (NRMSE), lower is better</text>
+<circle cx="939" cy="19.5" r="5" fill="#257de0"/>
+<text x="956.0" y="24.0" font-size="14" fill="#59636e" font-weight="400" text-anchor="start">tszoom</text>
+<circle cx="1035.52" cy="19.5" r="5" fill="#b3bac2"/>
+<text x="1052.5" y="24.0" font-size="14" fill="#59636e" font-weight="400" text-anchor="start">Fixed buckets</text></svg>

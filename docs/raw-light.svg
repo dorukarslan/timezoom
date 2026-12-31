@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 232" role="img" aria-label="Tokens for 300 exact samples per signal" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"><style>.m{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,monospace;white-space:pre}</style><text x="0.0" y="22.0" font-size="16" fill="#1f2328" font-weight="600" text-anchor="start">1 signal, tokens</text>
+<text x="156.0" y="65.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="end">JSON</text>
+<path d="M170.0 48h306.0q4 0 4 4v16q0 4 -4 4h-306.0z" fill="#b3bac2" stroke-linecap="round" opacity="1.0"/>
+<text x="490.0" y="65.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="start">7,801</text>
+<text x="156.0" y="111.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="end">TOON-style</text>
+<path d="M170.0 94h221.1q4 0 4 4v16q0 4 -4 4h-221.1z" fill="#b3bac2" stroke-linecap="round" opacity="1.0"/>
+<text x="405.1" y="111.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="start">5,665</text>
+<text x="156.0" y="157.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="end">Clock on each row</text>
+<path d="M170.0 140h113.6q4 0 4 4v16q0 4 -4 4h-113.6z" fill="#b3bac2" stroke-linecap="round" opacity="1.0"/>
+<text x="297.6" y="157.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="start">2,960</text>
+<text x="156.0" y="203.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="end">tszoom</text>
+<path d="M170.0 186h53.1q4 0 4 4v16q0 4 -4 4h-53.1z" fill="#257de0" stroke-linecap="round" opacity="1.0"/>
+<text x="237.1" y="203.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">1,436</text>
+<text x="620.0" y="22.0" font-size="16" fill="#1f2328" font-weight="600" text-anchor="start">6 signals, tokens</text>
+<text x="776.0" y="65.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="end">JSON</text>
+<path d="M790.0 48h306.0q4 0 4 4v16q0 4 -4 4h-306.0z" fill="#b3bac2" stroke-linecap="round" opacity="1.0"/>
+<text x="1110.0" y="65.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="start">19,501</text>
+<text x="776.0" y="111.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="end">TOON-style</text>
+<path d="M790.0 94h163.9q4 0 4 4v16q0 4 -4 4h-163.9z" fill="#b3bac2" stroke-linecap="round" opacity="1.0"/>
+<text x="967.9" y="111.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="start">10,560</text>
+<text x="776.0" y="157.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="end">Clock on each row</text>
+<path d="M790.0 140h125.7q4 0 4 4v16q0 4 -4 4h-125.7z" fill="#b3bac2" stroke-linecap="round" opacity="1.0"/>
+<text x="929.7" y="157.0" font-size="15" fill="#1f2328" font-weight="400" text-anchor="start">8,156</text>
+<text x="776.0" y="203.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="end">tszoom</text>
+<path d="M790.0 186h101.4q4 0 4 4v16q0 4 -4 4h-101.4z" fill="#257de0" stroke-linecap="round" opacity="1.0"/>
+<text x="905.4" y="203.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">6,633</text></svg>

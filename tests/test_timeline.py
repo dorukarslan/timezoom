@@ -1,0 +1,58 @@
+"""Where the timeline is cut, and what its cells say."""
+
+import re
+from datetime import timezone
+
+import numpy as np
+import pandas as pd
+import pytest
+import vehicle_day
+from helpers import frame
+
+from tszoom import Lens
+from tszoom.loading import load_signals
+from tszoom.segmentation import build_grid, rank_cuts
+from tszoom.timestamps import Window
+
+
+def test_timeline_values_match_raw_data(day):
+    df = vehicle_day.make()
+    text = day.overview(["speed"], budget=1500)
+    rows = [r.split("|") for r in text.split("start|speed\n")[1].splitlines()]
+    starts = [pd.Timestamp(rows[0][0])]
+    starts += [pd.Timestamp(f"2026-03-02 {r[0][-8:]}") for r in rows[1:]]
+    ends = starts[1:] + [df.index[-1] + pd.Timedelta("1s")]
+    assert len(rows) > 10
+    for a, b, (_, cell) in zip(starts, ends, rows):
+        part = df["speed"][(df.index >= a) & (df.index < b)]
+        nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", cell)]
+        assert nums[0] == pytest.approx(part.mean(), abs=0.06)
+        if len(nums) == 3:
+            assert nums[1:] == pytest.approx([part.min(), part.max()], abs=0.06)
+
+
+def test_step_is_cut_at_the_right_place():
+    text = Lens(frame([0.0] * 700 + [10.0] * 300)).overview()
+    assert "08:11:40|10" in text
+
+
+def test_short_burst_is_isolated():
+    v = np.zeros(2000)
+    v[1000:1003] = 50
+    text = Lens(frame(v)).overview()
+    assert "08:16:40|50" in text and "08:16:43|0" in text
+
+
+def test_more_cuts_never_describe_the_signal_worse():
+    values = np.random.default_rng(5).normal(size=1000).cumsum()
+    (signal,) = load_signals(frame(values), {}, timezone.utc).values()
+    grid = build_grid([signal], Window(int(signal.times[0]), int(signal.times[-1])))
+    cuts = rank_cuts(grid, max_segments=40)
+
+    errors = []
+    for count in range(len(cuts) + 1):
+        bounds = grid.boundaries(cuts[:count])
+        segment = np.searchsorted(grid.edges[bounds], signal.times, "right") - 1
+        errors.append(((signal.values - grid.aggregate(bounds).means[0][segment]) ** 2).sum())
+    assert (np.diff(errors) <= 1e-6).all()
+    assert errors[-1] < errors[0] / 10

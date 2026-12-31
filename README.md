@@ -1,0 +1,344 @@
+<h1 align="center">tszoom</h1>
+
+<p align="center">
+  <b>Zoomable, token-budgeted time series for LLMs</b><br>
+  Your model gets the whole picture first, then zooms in until it sees raw samples.
+</p>
+
+<p align="center">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-257de0">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-257de0">
+  <img alt="Only needs numpy" src="https://img.shields.io/badge/dependencies-numpy-257de0">
+  <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-d9570f">
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#what-the-model-sees">What the model sees</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#use-it-with-any-model">Any model</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#api">API</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
+  <img width="100%" alt="Animated walk-through. An overview of 8 hours reports a voltage minimum of 303.7 V at 12:43:21. Zooming to 30 minutes and then to 25 seconds shows four raw samples near 304 V. The three answers cost 3,026 tokens; the recording as CSV costs 976,517." src="docs/hero-light.svg">
+</picture>
+
+<p align="center"><i>Four seconds of trouble in an eight-hour recording, found in three calls. The calls are scripted;
+the answers and token counts are real output for the <a href="examples/vehicle_day.py">synthetic example recording</a>.</i></p>
+
+## Why tszoom
+
+Telemetry, metrics, sensor logs, prices: agents meet time series everywhere, and the usual ways to hand them
+over all hurt.
+
+| If you send... | ...this happens |
+|---|---|
+| **CSV or JSON** | One day can exceed the context window, and you pay for it again on every turn |
+| **Fixed buckets** | A quiet hour costs as much as an eventful one, and short events blur into the mean |
+| **Only statistics** | The model knows *that* something happened, but not what else moved at that moment |
+| **The last N rows** | The model answers confidently about data it never saw |
+
+`tszoom` treats a recording like a map. The model starts zoomed out, sees where something happens, and spends
+tokens only there.
+
+## Quick start
+
+Not on PyPI yet. From a clone of this repository:
+
+```bash
+pip install -e .          # the library, needs only numpy
+pip install -e ".[mcp]"   # plus the command line and the MCP server
+```
+
+```python
+from tszoom import Lens
+
+# df: a pandas DataFrame with a DatetimeIndex and one column per signal
+lens = Lens(df, units={"speed": "km/h", "motor_temp": "°C", "pack_voltage": "V"})
+
+print(lens.overview())  # the whole recording
+print(lens.zoom("12:30", "13:00", ["pack_voltage"]))  # a closer look
+print(lens.find("motor_temp", ">", 90))  # every matching interval
+print(lens.compare("10:30", "10:37", "09:00", "09:20"))  # is this window unusual?
+```
+
+Every method returns plain text that fits the token budget (1,500 by default).
+
+## What the model sees
+
+Plain text, dense enough to be cheap and explicit enough to be read correctly. This is part of a real overview:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/anatomy-dark.svg">
+  <img width="100%" alt="Annotated overview text. It states a 15-minute data gap, gives exact statistics with times, and shows a timeline whose rows become shorter while the motor overheats." src="docs/anatomy-light.svg">
+</picture>
+
+The other three tools answer the questions that usually come next.
+
+**`zoom()`: show me closer.** Small windows return every raw sample exactly.
+
+```text
+2026-03-02 12:43:10 to 2026-03-02 12:43:35 (UTC, 25s) | 26 samples, all shown exactly
+@ = time of the next row; rows after it are 1s apart
+pack_voltage[V]
+...
+@12:43:20
+304.1
+303.7
+303.8
+304.6
+374.2
+```
+
+**`find()`: when, how often, how long?** Checked against every sample, so the model never scans tables.
+
+```text
+motor_temp > 90°C | 2026-03-02 08:00:00 to 2026-03-02 15:59:59 (UTC, 7h59m)
+1 interval(s), total 4m38s, 27900 samples checked
+start|end|duration|peak
+2026-03-02 10:31:14|10:35:52|4m38s|109.4
+```
+
+**`compare()`: is this normal?** Signals are ranked by how far they moved from a baseline.
+
+```text
+signal|baseline|window|shift
+motor_temp [°C]|57.3 [56.4..58]|95.2 [73.6..109.2]|+62.0 sd
+soc [%]|83.08 [81.7..84.4]|70.94 [70.3..71.6]|-14.2 sd
+pack_voltage [V]|386.55 [385.1..387.8]|378.26 [377.4..379.2]|-9.8 sd
+```
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/flow-dark.svg">
+  <img width="100%" alt="Architecture. Signals are loaded into a Lens inside your process. It offers four tools: ts_overview, ts_zoom, ts_find and ts_compare. Any LLM sends a tool call and receives a short text answer within the budget." src="docs/flow-light.svg">
+</picture>
+
+The full recording never leaves your process. The model only receives the answers to its calls.
+
+### Rows go where the signal changes
+
+`tszoom` starts with a single row for the whole window. It then keeps making the cut that explains the most
+remaining variance, until the token budget is used up:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/cuts-dark.svg">
+  <img width="100%" alt="Motor temperature over 8 hours, described with 1, 4, 10 and 24 rows. With 24 rows the steps follow the signal closely, including a short temperature peak." src="docs/cuts-light.svg">
+</picture>
+
+A cut either separates two levels or isolates a short burst. Signals are normalized, so volts and percentages
+count equally, and cuts are shared, so every row lines up across all signals.
+
+That is the difference to resampling. Same data, same 300 tokens:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/buckets-dark.svg">
+  <img width="100%" alt="Server load with short bursts, described twice in 297 tokens. Fixed buckets smear the bursts, error 0.75. tszoom follows them closely, error 0.10." src="docs/buckets-light.svg">
+</picture>
+
+### Nothing is written twice
+
+Names, units and dates appear once. Raw samples drop the repeated clock as well: evenly spaced data states its
+step once and restates the time every 10 rows, uneven data uses offsets such as `+1.2`, and after a gap the time
+is written again.
+
+300 exact samples per signal, in o200k_base tokens:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/raw-dark.svg">
+  <img width="100%" alt="Tokens for 300 exact samples per signal. One signal: JSON 7,801, TOON-style 5,665, clock on each row 2,960, tszoom 1,436. Six signals: 19,501, 10,560, 8,156 and 6,633." src="docs/raw-light.svg">
+</picture>
+
+JSON and the TOON-style table carry full timestamps. With more signals the values dominate, so the gap narrows.
+
+### Holes are reported
+
+A summary that hides its own holes invites wrong conclusions. `tszoom` reports gaps, counts ignored missing
+values, and says when signals or rows were left out to fit the budget.
+
+## Use it with any model
+
+`lens.tools(provider)` returns ready-made tool definitions. `lens.call(name, arguments)` runs a call.
+
+| Provider | `lens.tools(...)` |
+|---|---|
+| Claude | `"anthropic"` |
+| OpenAI Chat Completions and compatible servers | `"openai"` |
+| OpenAI Responses | `"openai-responses"` |
+| Mistral | `"mistral"` |
+| Gemini function declarations | `"gemini"` |
+
+With Claude:
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+messages = [{"role": "user", "content": "Did anything overheat today?"}]
+
+while True:
+    reply = client.messages.create(
+        model="claude-opus-5-6", max_tokens=4096, tools=lens.tools("anthropic"), messages=messages
+    )
+    if reply.stop_reason != "tool_use":
+        break
+    messages.append({"role": "assistant", "content": reply.content})
+    messages.append(
+        {
+            "role": "user",
+            "content": [
+                {"type": "tool_result", "tool_use_id": b.id, "content": lens.call(b.name, b.input)}
+                for b in reply.content
+                if b.type == "tool_use"
+            ],
+        }
+    )
+```
+
+[`examples/agent.py`](examples/agent.py) has complete loops for the Anthropic and OpenAI SDKs, with a limit on
+the number of turns.
+
+When a model gets an argument wrong, it receives an explanation it can act on, not a stack trace:
+
+```text
+Error: unknown signal(s) temp. Available: speed, soc, motor_temp, pack_voltage, current, ignition
+```
+
+### Without code, over MCP
+
+Point any MCP client at a CSV or Parquet file. For Claude Code:
+
+```bash
+claude mcp add my-data -- tszoom /path/to/data.csv --mcp
+```
+
+### From the command line
+
+```bash
+tszoom data.csv                          # print the overview
+tszoom data.csv --zoom 12:30 13:00       # print a window
+```
+
+## Recipes
+
+**Rows from a database**, one row per reading:
+
+```python
+rows = pd.read_sql("SELECT time, signal, value FROM telemetry WHERE ...", connection)
+lens = Lens({name: (g["time"], g["value"]) for name, g in rows.groupby("signal")})
+```
+
+**Signals with different sampling rates.** Text and booleans become states:
+
+```python
+lens = Lens({"rpm": (rpm_times, rpm_values), "gear": (gear_times, ["P", "D", "D", "R"])})
+```
+
+**A periodic check**, the last hour against the same hour yesterday:
+
+```python
+report = lens.compare("end-1h", "end", "end-25h", "end-24h")
+```
+
+**An exact budget** for one model's tokenizer:
+
+```python
+encoding = tiktoken.get_encoding("o200k_base")
+lens = Lens(df, budget=2000, count_tokens=lambda text: len(encoding.encode(text)))
+```
+
+## Benchmarks
+
+How much of the signal survives in a 1,000-token timeline?
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/loss-dark.svg">
+  <img width="100%" alt="Error at equal token cost, lower is better. Vehicle day: tszoom 0.17, fixed buckets 0.41. Server load: 0.13 and 0.56. Random walk: 0.10 and 0.16. Steady sine: 0.16 and 0.20." src="docs/loss-light.svg">
+</picture>
+
+The advantage is large when activity comes in bursts and small when a signal changes steadily.
+
+- **What is measured:** the distance between the timeline's means and the raw samples, relative to each signal's
+  standard deviation. Both use the same renderer and budget, averaged over 5 seeds. All data is synthetic.
+- **What is not:** how accurately a model *answers questions* from each format. That benchmark is next on the
+  roadmap.
+
+```bash
+pip install -e ".[dev]"
+python benchmarks/run.py        # the numbers
+python benchmarks/figures.py    # the pictures
+```
+
+## What you can rely on
+
+- **Exact numbers.** Statistics, extremes, `find` and `compare` use every valid raw sample, never the reduced view.
+- **No hidden spikes.** Extremes are listed per signal, and a timeline cell shows its range when it exceeds 5%
+  of the signal's span in that view.
+- **No bridged gaps.** `find` never claims a condition held while no data arrived.
+- **A real budget.** Answers stay within `budget` as measured by `count_tokens`. The built-in estimate leans
+  high for numeric tables.
+- **No guessed times.** An ambiguous time such as `08:00` in a three-day recording is an error, not a guess.
+
+## API
+
+| Method | Purpose |
+|---|---|
+| `Lens(data, units, tz, budget, count_tokens)` | Load a DataFrame or `{name: (times, values)}` |
+| `overview(signals)` | Statistics and timeline of the whole recording |
+| `zoom(start, end, signals)` | The same for a window; raw samples once they fit |
+| `find(signal, op, value, min_duration, start, end)` | Every interval where a condition holds |
+| `compare(start, end, baseline_start, baseline_end, signals)` | Shifts against a baseline, largest first |
+| `tools(provider)` | Tool definitions for a provider |
+| `call(name, arguments)` | Run a tool call; errors come back as text |
+
+The first four also accept `budget=` for a single call.
+
+**Times** can be `datetime` objects, ISO-8601, `start+30m`, `end-2h`, or `HH:MM` when it is unambiguous.
+Timestamps without a time zone are read as wall-clock time in `tz` (default UTC). Numeric timestamps are epoch
+seconds.
+
+## Limits
+
+- Data must fit in memory. Query your database first, then build a `Lens`.
+- `compare` reports shifts in baseline standard deviations. That ranks signals; it is not a significance test.
+- There is no forecasting and no automatic diagnosis. The model does the reasoning.
+- If you need arbitrary analysis, let the model write code in a sandbox. `tszoom` is for cases where you want
+  predictable cost and no code execution.
+
+## Roadmap
+
+- [ ] Accuracy benchmark: do models answer better with tszoom than with CSV, JSON, TOON or fixed buckets?
+- [ ] Direct sources for TimescaleDB, InfluxDB and Prometheus
+- [ ] Search for moments that resemble a given window
+- [ ] Check the numbers in a model's answer against the raw data
+
+## Contributing
+
+Issues and pull requests are welcome, especially recordings where the overview misses something important.
+
+```bash
+pip install -e ".[dev]"
+ruff check . && ruff format --check . && mypy && pytest
+```
+
+| Path | Contents |
+|---|---|
+| `lens.py` | Public API: resolves a request, then hands it to the modules below |
+| `loading.py`, `series.py` | User data in, sorted and validated signals out |
+| `segmentation.py` | Where to cut the timeline |
+| `conditions.py` | Finding the intervals where a condition holds |
+| `views/` | One module per kind of answer: raw, statistics, timeline, intervals, comparison |
+| `budget.py` | Token limit, and the search for the most detail that fits |
+| `timestamps.py`, `time_parsing.py`, `formatting.py` | Time conversion, time expressions, numbers and clocks |
+| `tools.py` | Tool definitions per provider, and execution of calls |
+| `cli.py`, `mcp_server.py` | Command line and MCP server |
+
+All paths are relative to `src/tszoom/`. To support another provider, add one function to `tools.py`.
+
+## License
+
+[MIT](LICENSE)

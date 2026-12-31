@@ -1,0 +1,46 @@
+[project]
+name = "tszoom"
+version = "0.1.0"
+description = "Zoomable, token-budgeted time series for LLMs. Works with Claude, GPT, Mistral, Gemini and MCP."
+readme = "README.md"
+license = "MIT"
+classifiers = ["Development Status :: 3 - Alpha", "Typing :: Typed"]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "tzdata; sys_platform == 'win32'"]
+keywords = ["time-series", "llm", "agents", "tool-calling", "mcp", "telemetry", "tokens"]
+
+[project.optional-dependencies]
+cli = ["pandas>=2.0"]
+mcp = ["pandas>=2.0", "mcp>=2.0"]
+dev = ["pandas>=2.0", "mcp>=2.0", "mypy", "pytest", "ruff", "tiktoken"]
+
+[project.scripts]
+tszoom = "tszoom.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tszoom"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "examples"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RET", "N"]
+ignore = ["B905"]  # zip() without strict= is used on equally long sequences
+
+[tool.mypy]
+files = ["src"]
+disallow_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = ["pandas.*", "mcp.*", "mcp_types.*"]
+ignore_missing_imports = true
