@@ -2,8 +2,8 @@
 
 import pytest
 
-from tszoom import LensError
-from tszoom.budget import TokenBudget
+from timezoom import LensError
+from timezoom.budget import TokenBudget
 
 
 def test_largest_fit_matches_a_linear_search():

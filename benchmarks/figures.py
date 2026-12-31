@@ -12,8 +12,8 @@ import pandas as pd
 from measurements import count_tokens, render, vehicle_day
 from svg import DARK, LIGHT, OUT, Plot, Svg, legend
 
-from tszoom import Lens
-from tszoom.views.timeline import Timeline
+from timezoom import Lens
+from timezoom.views.timeline import Timeline
 
 DAY = "2026-03-02 "
 
@@ -276,9 +276,9 @@ def buckets(c):
         c,
         1200,
         330,
-        "Five load bursts, described twice with 300 tokens. Fixed buckets smear them, tszoom does not.",
+        "Five load bursts, described twice with 300 tokens. Fixed buckets smear them, timezoom does not.",
     )
-    for i, (name, timeline) in enumerate([("Fixed buckets", fixed), ("tszoom", adaptive)]):
+    for i, (name, timeline) in enumerate([("Fixed buckets", fixed), ("timezoom", adaptive)]):
         x = 46 + i * 602
         p = Plot(s, x, 84, 540, 200, df.index[0], df.index[-1], 0, 125)
         edges, mean, _, _ = read_timeline(render(timeline), "load", df.index[-1])
@@ -298,7 +298,7 @@ def buckets(c):
 
 
 def bars(c, name, label, groups):
-    """Horizontal bars; the last row of each group is tszoom."""
+    """Horizontal bars; the last row of each group is timezoom."""
     width = (1200 - 40 * (len(groups) - 1)) / len(groups)
     rows = max(len(v) for _, v in groups)
     s = Svg(c, 1200, 48 + rows * 46, label)
@@ -319,7 +319,7 @@ def bars(c, name, label, groups):
 
 
 def loss_chart(c, table):
-    s = Svg(c, 1200, 290, "Information lost at equal token cost. tszoom is lower on all four data sets.")
+    s = Svg(c, 1200, 290, "Information lost at equal token cost. timezoom is lower on all four data sets.")
     x0, w = 240, 900
     for v in (0, 0.2, 0.4, 0.6):
         x = x0 + w * v / 0.6
@@ -337,7 +337,7 @@ def loss_chart(c, table):
             weight = 600 if side < 0 else 400
             s.text(x + 16 * side, y + 5, f"{v:.2f}", 15, anchor="start" if side > 0 else "end", weight=weight)
     s.text(x0, 24, "Error (NRMSE), lower is better", 14.5, "soft")
-    legend(s, 930, 24, [("bluedot", "tszoom"), ("dot", "Fixed buckets")], 14)
+    legend(s, 930, 24, [("bluedot", "timezoom"), ("dot", "Fixed buckets")], 14)
     s.save("loss")
 
 
@@ -350,7 +350,7 @@ def main():
         "TOON-style table": "TOON-style",
         "Clock on every row": "Clock on each row",
     }
-    one, six = ({names.get(k, "tszoom"): v for k, v in t.items()} for t in (one, six))
+    one, six = ({names.get(k, "timezoom"): v for k, v in t.items()} for t in (one, six))
     table = measurements.information_loss()
     for c in (LIGHT, DARK):
         hero(c)

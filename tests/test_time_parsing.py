@@ -3,7 +3,7 @@
 import pytest
 from helpers import frame
 
-from tszoom import Lens, LensError
+from timezoom import Lens, LensError
 
 
 def test_time_parsing():

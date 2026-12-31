@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 import vehicle_day
 
-from tszoom import Lens
+from timezoom import Lens
 
 
 def decode(text):

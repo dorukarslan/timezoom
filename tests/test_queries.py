@@ -3,7 +3,7 @@
 import numpy as np
 from helpers import frame
 
-from tszoom import Lens
+from timezoom import Lens
 
 
 def test_find_matches_brute_force():

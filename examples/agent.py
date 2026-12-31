@@ -12,7 +12,7 @@ import sys
 
 import vehicle_day
 
-from tszoom import Lens
+from timezoom import Lens
 
 SYSTEM = "Answer from the time-series tools only. Cite values with units and times."
 MAX_TURNS = 12

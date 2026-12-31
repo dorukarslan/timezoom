@@ -6,9 +6,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from tszoom import Lens
-from tszoom.loading import load_signal, load_signals
-from tszoom.timestamps import times_to_ns
+from timezoom import Lens
+from timezoom.loading import load_signal, load_signals
+from timezoom.timestamps import times_to_ns
 
 
 def test_mixed_sampling_rates_and_states():

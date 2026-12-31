@@ -12,7 +12,7 @@ def print_table(title: str, header: list[str], rows: list[list[str]]) -> None:
 def main() -> None:
     print_table(
         "Information lost, 1,000-token timeline, mean of 5 seeds (NRMSE)",
-        ["data", "fixed buckets", "tszoom"],
+        ["data", "fixed buckets", "timezoom"],
         [[name, f"{fixed:.3f}", f"{ours:.3f}"] for name, (fixed, ours) in information_loss().items()],
     )
     print_table(

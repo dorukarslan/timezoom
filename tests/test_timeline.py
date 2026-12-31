@@ -9,10 +9,10 @@ import pytest
 import vehicle_day
 from helpers import frame
 
-from tszoom import Lens
-from tszoom.loading import load_signals
-from tszoom.segmentation import build_grid, rank_cuts
-from tszoom.timestamps import Window
+from timezoom import Lens
+from timezoom.loading import load_signals
+from timezoom.segmentation import build_grid, rank_cuts
+from timezoom.timestamps import Window
 
 
 def test_timeline_values_match_raw_data(day):

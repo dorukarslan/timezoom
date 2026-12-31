@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from helpers import frame
 
-from tszoom import Lens, LensError, estimate_tokens
+from timezoom import Lens, LensError, estimate_tokens
 
 
 @pytest.mark.parametrize("budget", [200, 350, 600, 1500, 5000])

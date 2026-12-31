@@ -69,7 +69,8 @@ def _compare_numbers(window: Series, baseline: Series) -> _RankedRow:
 
 
 def _distribution(signal: Series, decimals: int) -> str:
-    mean, low, high = (signal.values.mean(), *np.percentile(signal.values, [5, 95]))
+    mean = signal.values.mean()
+    low, high = np.percentile(signal.values, [5, 95]).tolist()
     return (
         f"{format_number(mean, decimals)} [{format_number(low, decimals)}..{format_number(high, decimals)}]"
     )

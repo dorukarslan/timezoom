@@ -1,0 +1,116 @@
+# Loading data
+
+## Two input formats
+
+**A pandas DataFrame** with a `DatetimeIndex` and one column per signal:
+
+```python
+import pandas as pd
+
+from timezoom import Lens
+
+index = pd.date_range("2026-01-01 08:00", periods=4, freq="min")
+lens = Lens(pd.DataFrame({"temperature": [20.5, 20.7, 21.0, 21.4]}, index=index))
+```
+
+**A mapping of `name: (times, values)`**, without pandas. Use it when signals have different sampling rates:
+
+```python
+lens = Lens(
+    {
+        "rpm": ([0, 1, 2, 3], [900, 1500, 2100, 1800]),
+        "gear": ([0, 2], ["P", "D"]),
+    }
+)
+```
+
+All data must fit in memory. Query your database first, then build a `Lens` from the result.
+
+## Times
+
+| Input | Interpretation |
+|---|---|
+| `datetime`, pandas or `datetime64` values | Used as they are |
+| Strings | ISO-8601 |
+| Numbers | Epoch **seconds**. Milliseconds are rejected with an error |
+
+Times that carry a time zone are converted. Times without one are read as wall-clock time in `tz`, which is also
+the zone used in answers:
+
+```python
+lens = Lens({"x": (["2026-07-01T08:00", "2026-07-01T08:01"], [1, 2])}, tz="Europe/Berlin")
+print(lens.overview().splitlines()[0])
+```
+
+```text
+2026-07-01 08:00:00 to 2026-07-01 08:01:00 (Europe/Berlin, 1m) | 2 samples
+```
+
+Samples may be in any order. Several samples with the same timestamp are all kept. A missing timestamp is an
+error, because there is no safe place to put the sample.
+
+## Values
+
+| Input | Becomes |
+|---|---|
+| Numbers | A measurement |
+| Booleans | A state signal with the states `off` and `on` |
+| Strings | A state signal, one state per distinct string |
+| `None`, `NaN`, `pandas.NA`, infinity | Ignored and counted |
+
+State signals show shares of time samples instead of means:
+
+```python
+minutes = pd.date_range("2026-01-01 08:00", periods=6, freq="min")
+lens = Lens({"door": (minutes, [False, False, True, None, True, False])})
+print(lens.overview().splitlines()[1])
+```
+
+```text
+- door: n=5 every ~1m; states off 60%, on 40%; 2 changes; 1 missing values ignored
+```
+
+A numeric code such as `0`, `1`, `2` for a mode is treated as a measurement. Convert it to strings if a mean makes
+no sense for it.
+
+## Gaps
+
+A silence of more than 10 times a signal's usual sampling distance is reported as a data gap. `find` never claims
+that a condition held during a gap.
+
+## Events: aggregate them first
+
+Orders, payments, clicks and log lines are events, not measurements. TimeZoom would describe the average order
+and report every quiet night as a gap, but not *how many* orders came in. Turn events into counts and sums first:
+
+```python
+orders = pd.DataFrame(
+    {"total": [12.5, 30.0, 18.0, 22.5, 41.0]},
+    index=pd.to_datetime(
+        ["2026-01-01 12:10", "2026-01-01 19:45", "2026-01-02 18:30", "2026-01-04 19:05", "2026-01-04 20:15"]
+    ),
+)
+daily = orders["total"].resample("D").agg(["count", "sum"])
+daily.columns = ["orders", "revenue"]
+
+print(Lens(daily, units={"revenue": "EUR"}).zoom("start", "end"))
+```
+
+```text
+2026-01-01 00:00:00 to 2026-01-04 00:00:00 (UTC, 3d) | 8 samples, all shown exactly
+@ = time of the next row; rows after it are 86400s apart
+orders|revenue[EUR]
+@2026-01-01 00:00
+2|42.5
+1|18
+0|0
+2|63.5
+```
+
+Days without orders correctly appear as `0`.
+
+## What reaches the model
+
+Raw data stays in your process; only the answers are sent. Those answers do contain real values, and signal names
+and state labels appear exactly as you provide them. If they come from users, treat them like any other
+untrusted text in a prompt.

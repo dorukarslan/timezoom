@@ -15,11 +15,11 @@ import numpy as np
 import pandas as pd
 import tiktoken
 
-from tszoom import Lens
-from tszoom.loading import load_signals
-from tszoom.segmentation import build_grid, rank_cuts
-from tszoom.timestamps import Window
-from tszoom.views.timeline import Timeline
+from timezoom import Lens
+from timezoom.loading import load_signals
+from timezoom.segmentation import build_grid, rank_cuts
+from timezoom.timestamps import Window
+from timezoom.views.timeline import Timeline
 
 sys.path.append(str(Path(__file__).parents[1] / "examples"))
 import vehicle_day  # noqa: E402
@@ -97,7 +97,7 @@ def loss(timeline: Timeline) -> float:
 
 
 def information_loss(budget: int = 1000, seeds: int = 5) -> dict[str, tuple[float, float]]:
-    """{scenario: (fixed buckets, tszoom)}, averaged over seeds."""
+    """{scenario: (fixed buckets, timezoom)}, averaged over seeds."""
     losses: dict[str, list[tuple[float, float]]] = {}
     for seed in range(seeds):
         for name, data in scenarios(seed):
@@ -111,7 +111,7 @@ def whole_day_tokens() -> dict[str, int]:
     return {
         "JSON records": count_tokens(data.reset_index().to_json(orient="records", date_format="iso")),
         "CSV": count_tokens(data.to_csv()),
-        "tszoom overview": count_tokens(Lens(data, units=vehicle_day.UNITS).overview()),
+        "timezoom overview": count_tokens(Lens(data, units=vehicle_day.UNITS).overview()),
     }
 
 
@@ -131,7 +131,7 @@ def raw_sample_tokens(columns: list[str]) -> dict[str, int]:
         "JSON records": count_tokens(json.dumps(records)),
         "TOON-style table": count_tokens("\n".join(toon)),
         "Clock on every row": count_tokens("\n".join(clock)),
-        "tszoom raw view": count_tokens(Lens(data, budget=100_000).zoom("start", "end")),
+        "timezoom raw view": count_tokens(Lens(data, budget=100_000).zoom("start", "end")),
     }
 
 
