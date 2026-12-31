@@ -97,7 +97,7 @@ class Lens:
         if min_duration:
             heading += f" for at least {format_duration(shortest)}"
         heading += f" | {label}"
-        return render_intervals(heading, intervals, condition, self._tz, self._budget_for(budget))
+        return render_intervals(heading, intervals, condition, window, self._tz, self._budget_for(budget))
 
     def compare(
         self,
@@ -113,8 +113,7 @@ class Lens:
         window, label = self._window(start, end)
         baseline, baseline_label = self._window(baseline_start, baseline_end)
         heading = f"window: {label}\nbaseline: {baseline_label}"
-        pairs = [(signal.window(window), signal.window(baseline)) for signal in self._select(signals)]
-        return render_comparison(heading, pairs, self._budget_for(budget))
+        return render_comparison(heading, self._select(signals), window, baseline, self._budget_for(budget))
 
     def tools(self, provider: str = "openai") -> list[dict[str, Any]]:
         """Tool definitions for 'anthropic', 'openai', 'openai-responses', 'mistral' or 'gemini'."""

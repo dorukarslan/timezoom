@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
@@ -20,6 +21,11 @@ class Holes(NamedTuple):
     before: Window | None  # from the start of the window to the first sample
     gaps: list[Window]  # from the last sample before to the first sample after
     after: Window | None  # from the last sample to the end of the window
+
+    @property
+    def duration(self) -> int:
+        periods = [self.before, *self.gaps, self.after]
+        return sum(period.duration for period in periods if period)
 
 
 @dataclass(frozen=True)
@@ -82,14 +88,14 @@ class Series:
         return np.diff(self.times) > self.gap_threshold
 
     def holes(self, window: Window) -> Holes:
-        """The periods without data, including a late start and an early end."""
+        """The periods without data, including a late start and an early end. Needs a sample."""
         gaps = [Window(int(self.times[i]), int(self.times[i + 1])) for i in np.flatnonzero(self.silences)]
         before = Window(window.start, int(self.times[0]))
         after = Window(int(self.times[-1]), window.end)
         return Holes(self._if_gap(before), gaps, self._if_gap(after))
 
     def _if_gap(self, period: Window) -> Window | None:
-        return period if 0 < self.gap_threshold < period.duration else None
+        return period if period.duration > self.gap_threshold else None
 
     def window(self, window: Window) -> Series:
         samples = _slice_within(self.times, window)
@@ -109,6 +115,13 @@ class Series:
         shares = self.state_shares()
         ranked = np.argsort(-shares, kind="stable")[:count]
         return [(self.labels[i], float(shares[i])) for i in ranked if shares[i] > 0]
+
+
+def shared_holes(signals: Sequence[Series], window: Window) -> Holes | None:
+    """The holes of several signals if they all have the same ones."""
+    holes = [signal.holes(window) for signal in signals if len(signal)]
+    are_shared = len(holes) > 1 and any(holes[0]) and all(other == holes[0] for other in holes)
+    return holes[0] if are_shared else None
 
 
 def _slice_within(times: np.ndarray, window: Window) -> slice:

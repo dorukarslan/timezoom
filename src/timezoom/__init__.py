@@ -5,4 +5,4 @@ from .errors import LensError
 from .lens import Lens
 
 __all__ = ["Lens", "LensError", "estimate_tokens"]
-__version__ = "0.1.1"
+__version__ = "0.1.2"

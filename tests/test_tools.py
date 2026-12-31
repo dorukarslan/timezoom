@@ -60,7 +60,22 @@ def test_unknown_provider_lists_the_known_ones(day):
 
 
 def test_no_argument_can_crash_a_call(day):
-    odd = [5, -1.5, True, "", "start", "25:00", "end+9999999999d", "nan", 10**400, [], [None], {}, {"a": 1}]
+    odd = [
+        5,
+        -1.5,
+        True,
+        "",
+        "start",
+        "25:00",
+        "end+9999999999d",
+        "start+" + "9" * 400 + "w",
+        "nan",
+        10**400,
+        [],
+        [None],
+        {},
+        {"a": 1},
+    ]
     for tool in TOOLS:
         for first, second in itertools.product(odd, repeat=2):
             arguments = {name: first if i % 2 else second for i, name in enumerate(tool.properties)}

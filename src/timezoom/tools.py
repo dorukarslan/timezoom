@@ -47,7 +47,10 @@ TOOLS = (
     ToolSpec(
         name="ts_overview",
         method="overview",
-        description="Exact statistics per signal and a timeline of the whole recording. Call this first.",
+        description=(
+            "Exact statistics per signal, with the times of its minimum and maximum, its data gaps and "
+            "missing values, and a timeline of the whole recording. Call this first."
+        ),
         properties={"signals": _SIGNALS},
     ),
     ToolSpec(
@@ -65,7 +68,8 @@ TOOLS = (
         method="find",
         description=(
             "List every interval where a signal meets a condition, checked against all raw samples. "
-            "Use this for 'when', 'how often' and 'how long' questions instead of reading tables."
+            "Use this for 'when', 'how often' and 'how long' questions instead of reading tables. "
+            "Missing data is not a value to search for: data gaps are listed by ts_overview and ts_zoom."
         ),
         properties={
             "signal": {"type": "string", "description": "Signal name."},

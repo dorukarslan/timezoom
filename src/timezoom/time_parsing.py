@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from datetime import datetime, time, timedelta, tzinfo
 
@@ -59,7 +60,10 @@ def _resolve_relative(match: re.Match[str], data: Window) -> int:
     anchor = data.start if match["anchor"] == "start" else data.end
     if match["sign"] is None:
         return anchor
-    offset = round(float(match["amount"]) * _UNITS[match["unit"]])
+    amount = float(match["amount"]) * _UNITS[match["unit"]]
+    if math.isinf(amount):
+        raise LensError(f"the time offset '{match[0][:20]}...' is too large")
+    offset = round(amount)
     return anchor + offset if match["sign"] == "+" else anchor - offset
 
 

@@ -77,14 +77,18 @@ def format_window(window: Window, tz: tzinfo) -> str:
     return f"{start} to {end} ({tz}, {format_duration(window.duration)})"
 
 
-def format_holes(holes: Holes, format_time: TimeFormatter) -> list[str]:
+def format_holes(holes: Holes, format_time: TimeFormatter, *, list_gaps: bool = True) -> list[str]:
     facts = []
     if holes.before:
         facts.append(
             f"no data before {format_time(holes.before.end)} ({format_duration(holes.before.duration)})"
         )
     if holes.gaps:
-        facts.append(_format_gaps(holes.gaps, format_time))
+        if list_gaps:
+            facts.append(_format_gaps(holes.gaps, format_time))
+        else:
+            total = sum(gap.duration for gap in holes.gaps)
+            facts.append(f"{len(holes.gaps)} data gap(s), total {format_duration(total)}")
     if holes.after:
         facts.append(
             f"no data after {format_time(holes.after.start)} ({format_duration(holes.after.duration)})"

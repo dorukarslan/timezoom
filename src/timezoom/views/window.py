@@ -31,7 +31,7 @@ def render_window(
     if not samples:
         return f"{heading}\nNo samples in this window."
     if allow_raw and samples <= budget.limit:  # each sample costs at least one token
-        text = render_raw(heading, signals, tz)
+        text = render_raw(heading, signals, window, tz)
         if budget.fits(text):
             return text
     return _render_summary(heading, signals, window, tz, budget)

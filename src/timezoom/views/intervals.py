@@ -6,11 +6,25 @@ from datetime import tzinfo
 
 from ..budget import TokenBudget
 from ..conditions import Condition, Intervals
-from ..formatting import RunningClock, clock_resolution, format_duration, format_exact, join_row
+from ..formatting import (
+    RunningClock,
+    clock_resolution,
+    format_duration,
+    format_exact,
+    format_holes,
+    join_row,
+    standalone_clock,
+)
+from ..timestamps import Window
 
 
 def render_intervals(
-    heading: str, intervals: Intervals, condition: Condition, tz: tzinfo, budget: TokenBudget
+    heading: str,
+    intervals: Intervals,
+    condition: Condition,
+    window: Window,
+    tz: tzinfo,
+    budget: TokenBudget,
 ) -> str:
     signal = intervals.signal
     if not len(signal):
@@ -19,6 +33,11 @@ def render_intervals(
         f"{heading}\n{len(intervals)} interval(s), total {format_duration(intervals.durations.sum())}, "
         f"{len(signal)} samples checked"
     )
+    unknown = format_holes(signal.holes(window), standalone_clock([signal], tz), list_gaps=False)
+    if signal.missing:
+        unknown.append(f"{signal.missing} missing values")
+    if unknown:
+        summary += f"; condition unknown: {', '.join(unknown)}"
     if not len(intervals):
         return summary
 

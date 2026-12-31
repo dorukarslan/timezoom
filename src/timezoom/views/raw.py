@@ -13,9 +13,17 @@ from typing import NamedTuple
 
 import numpy as np
 
-from ..formatting import RunningClock, clock_resolution, format_exact, format_number, join_row
-from ..series import Series
-from ..timestamps import SECOND
+from ..formatting import (
+    RunningClock,
+    clock_resolution,
+    format_exact,
+    format_holes,
+    format_number,
+    join_row,
+    standalone_clock,
+)
+from ..series import Holes, Series, shared_holes
+from ..timestamps import SECOND, Window
 
 _ROWS_PER_ANCHOR = 10
 _MAX_IRREGULAR_SHARE = 0.2
@@ -26,7 +34,7 @@ class _Row(NamedTuple):
     cells: str
 
 
-def render_raw(heading: str, signals: Sequence[Series], tz: tzinfo) -> str:
+def render_raw(heading: str, signals: Sequence[Series], window: Window, tz: tzinfo) -> str:
     rows = _collect_rows(signals)
     clock = RunningClock(tz, clock_resolution(signals))
     names = join_row(f"{signal.name}[{signal.unit}]" if signal.unit else signal.name for signal in signals)
@@ -40,7 +48,26 @@ def render_raw(heading: str, signals: Sequence[Series], tz: tzinfo) -> str:
         body = _with_offsets(rows, clock)
     if missing := sum(signal.missing for signal in signals):
         heading += f" and {missing} missing values"
-    return "\n".join([f"{heading}, all shown exactly", note, names, *body])
+    silences = _describe_silences(signals, window, tz)
+    return "\n".join([f"{heading}, all shown exactly", *silences, note, names, *body])
+
+
+def _describe_silences(signals: Sequence[Series], window: Window, tz: tzinfo) -> list[str]:
+    """Say which signals do not cover the whole window. Gaps in between show in the rows."""
+
+    def describe(name: str, holes: Holes, sources: Sequence[Series]) -> list[str]:
+        facts = format_holes(holes._replace(gaps=[]), standalone_clock(sources, tz))
+        return [f"{name}: {'; '.join(facts)}"] if facts else []
+
+    if shared := shared_holes(signals, window):
+        return describe("All signals", shared, signals)
+    lines = []
+    for signal in signals:
+        if len(signal):
+            lines += describe(signal.name, signal.holes(window), [signal])
+        else:
+            lines.append(f"{signal.name}: no samples")
+    return lines
 
 
 def _collect_rows(signals: Sequence[Series]) -> list[_Row]:

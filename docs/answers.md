@@ -22,7 +22,7 @@ print(lens.overview(["motor_temp", "ignition"], budget=500))
 All signals: 1 data gap(s): 14:06:39-14:21:40 (15m1s)
 - motor_temp [°C]: n=27900 every ~1s; min 24 @08:00:00; max 109.4 @10:33:33; mean 52.5; first 24; last 24
 - ignition: n=27900 every ~1s; states on 77%, off 23%; 8 changes
-Timeline: each row lasts until the next one; rows are denser where signals change. Cells: mean[min..max], range shown only if it exceeds 5% of the signal's span; - = no data.
+Timeline: each row lasts until the next one; rows are denser where signals change. Cells: mean[min..max], range shown only if it exceeds 5% of the signal's span; - = no data. A row's time is not the time of its extreme: see min and max above, or zoom in.
 start|motor_temp|ignition
 2026-03-02 08:00:00|24|off
 08:09:45|54.1[24..58.1]|on (briefly off)
@@ -99,7 +99,8 @@ print(uneven.zoom("start", "end"))
 +9.2|12
 ```
 
-With several signals, an empty cell means that this signal has no sample at that time.
+With several signals, an empty cell means that this signal has no sample at that time. A signal that starts late or
+stops early in the window is named above the rows.
 
 ## Find
 
@@ -109,10 +110,12 @@ print(lens.find("motor_temp", ">", 90, min_duration=60))
 
 ```text
 motor_temp > 90°C for at least 1m | 2026-03-02 08:00:00 to 2026-03-02 15:59:59 (UTC, 7h59m)
-1 interval(s), total 4m38s, 27900 samples checked
+1 interval(s), total 4m38s, 27900 samples checked; condition unknown: 1 data gap(s), total 15m1s
 start|end|duration|peak
 2026-03-02 10:31:14|10:35:52|4m38s|109.4
 ```
+
+`condition unknown` lists the time without data: nobody can say whether the condition held then.
 
 `start` and `end` are the first and last sample that meet the condition, so a single sample has a duration of
 `0ms`. `peak` is the highest value of the interval; for the other operators it is `low`, the lowest. If there are
@@ -139,6 +142,9 @@ ignition|share of 'off': 0% -> 0%
 
 Signals are sorted by how far their mean moved, in standard deviations of the baseline. `[p5..p95]` is the range
 that holds the middle 90% of the samples. For state signals, the state whose share changed most is shown.
+
+`coverage 49%` after a value means that only 49% of that window has data, so the comparison rests on less than it
+seems.
 
 The ranking points to what changed. It is not a significance test: a very quiet baseline makes small changes look
 large.

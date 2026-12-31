@@ -80,3 +80,9 @@ def test_names_and_labels_cannot_break_the_layout():
     assert "1 interval(s)" in lens.find("a|b\nc", "==", "x|y")
     with pytest.raises(ValueError, match="must differ"):
         Lens({"a|b": ([0], [1]), "a¦b": ([0], [1])})
+
+
+@pytest.mark.parametrize("placeholder", ["", " ", "nan", "NaN", "null"])
+def test_placeholder_texts_are_missing_values(placeholder):
+    text = Lens({"x": (range(4), ["on", placeholder, "off", placeholder])}).overview()
+    assert "states off 50%, on 50%" in text and "2 missing values ignored" in text
