@@ -1,8 +1,7 @@
 [project]
 name = "timezoom"
-version = "0.1.0"
 description = "Zoomable, token-efficient time series for LLMs. Works with Claude, GPT, Mistral, Gemini, LangChain and MCP."
-dynamic = ["readme"]
+dynamic = ["version", "readme"]
 license = "MIT"
 classifiers = ["Development Status :: 3 - Alpha", "Typing :: Typed"]
 authors = [{ name = "dorukarslan" }]
@@ -28,6 +27,9 @@ timezoom = "timezoom.cli:main"
 [build-system]
 requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/timezoom/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/timezoom"]
