@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import operator
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -10,6 +11,7 @@ from typing import Any
 import numpy as np
 
 from .errors import LensError
+from .formatting import clean_text
 from .series import SWITCH_LABELS, Series
 
 OPERATORS: dict[str, Callable[[Any, Any], Any]] = {
@@ -87,15 +89,18 @@ def find_intervals(signal: Series, condition: Condition, min_duration: float = 0
 
 def _number(signal: Series, value: Any) -> float:
     try:
-        return float(value)
-    except (TypeError, ValueError):
-        raise LensError(f"'{signal.name}' is numeric; got '{value}'") from None
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        number = math.nan
+    if not math.isfinite(number):
+        raise LensError(f"'{signal.name}' is numeric; '{value}' is not a finite number")
+    return number
 
 
 def _state_code(signal: Series, symbol: str, value: Any) -> float:
     if symbol not in _STATE_OPERATORS:
         raise LensError(f"'{signal.name}' is a state signal; use == or !=")
-    label = str(value)
+    label = clean_text(str(value))
     if signal.labels == SWITCH_LABELS:
         label = _SWITCH_SYNONYMS.get(label.lower(), label)
     if label not in signal.labels:

@@ -160,9 +160,21 @@ def _validate(tool: ToolSpec, arguments: JsonObject) -> JsonObject:
         raise LensError(f"unknown argument(s) {', '.join(unknown)}. Allowed: {', '.join(tool.properties)}")
     if missing := [name for name in tool.required if name not in arguments]:
         raise LensError(f"missing argument(s) {', '.join(missing)}")
-    if "min_duration" not in arguments:
-        return arguments
+    return {name: _convert(name, value, tool.properties[name]["type"]) for name, value in arguments.items()}
+
+
+def _convert(name: str, value: Any, expected: str) -> Any:
+    """Check one argument. Scalars may stand in for text: models write 90 as well as "90"."""
+    if expected == "array":
+        items = value if isinstance(value, (list, tuple)) else [value]
+        if not all(isinstance(item, str) for item in items):
+            raise LensError(f"{name} must be a list of names")
+        return list(items)
+    if isinstance(value, (Mapping, list, tuple)):
+        raise LensError(f"{name} must be a single value")
+    if expected != "number":
+        return value
     try:
-        return {**arguments, "min_duration": float(arguments["min_duration"])}
-    except (TypeError, ValueError):
-        raise LensError("min_duration must be a number of seconds") from None
+        return float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise LensError(f"{name} must be a number") from None

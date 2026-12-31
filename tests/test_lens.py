@@ -71,3 +71,26 @@ def test_constant_single_point_and_long_span():
 def test_custom_token_counter_is_used():
     lens = Lens(frame(range(500)), budget=300, count_tokens=len)
     assert len(lens.overview(["x"], budget=600)) <= 600
+
+
+@pytest.mark.parametrize(
+    "alive, message",
+    [(slice(0, 3600), "no data after 08:59:59 (1h)"), (slice(3600, 7200), "no data before 09:00:00 (1h)")],
+)
+def test_signal_that_dies_or_starts_late_is_reported(alive, message):
+    seconds = frame(range(7200)).index
+    lens = Lens({"steady": (seconds, np.arange(7200)), "x": (seconds[alive], np.arange(3600))})
+    steady, x = lens.overview().splitlines()[1:3]
+    assert message in x and "no data" not in steady
+
+
+def test_window_that_starts_inside_a_gap_reports_it():
+    lens = Lens({"x": ([*range(100), *range(1000, 4000)], np.arange(3100))})
+    assert "no data before 00:16:40 (8m20s)" in lens.zoom("start+500s", "end", budget=300)
+
+
+def test_clipped_window_is_reported():
+    lens = Lens(frame(range(600)))
+    assert "no data after the end | 300 samples" in lens.zoom("start+5m", "12:00")
+    assert "no data before the start" in lens.find("x", ">", 5, start="07:00", end="08:05")
+    assert "no data" not in lens.zoom("start", "end").splitlines()[0]

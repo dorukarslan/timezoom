@@ -6,7 +6,18 @@ import re
 from datetime import datetime, time, timedelta, tzinfo
 
 from .errors import LensError
-from .timestamps import DAY, HOUR, MINUTE, SECOND, WEEK, Window, from_ns, parse_iso, to_ns
+from .timestamps import (
+    DAY,
+    HOUR,
+    MINUTE,
+    SECOND,
+    WEEK,
+    Window,
+    from_ns,
+    parse_iso,
+    to_ns,
+    wall_clock_to_ns,
+)
 
 _UNITS = {"s": SECOND, "m": MINUTE, "h": HOUR, "d": DAY, "w": WEEK}
 _RELATIVE = re.compile(
@@ -24,16 +35,24 @@ def parse_time(value: str | datetime, data: Window, tz: tzinfo) -> int:
     reason about the wrong data.
     """
     if isinstance(value, datetime):
-        return to_ns(value, tz)
+        return _to_instant(value, tz)
     text = str(value).strip()
     if match := _RELATIVE.match(text.lower()):
         return _resolve_relative(match, data)
     if match := _CLOCK.match(text):
         return _resolve_clock(match, data, tz)
     try:
-        return to_ns(parse_iso(text), tz)
+        moment = parse_iso(text)
     except ValueError:
         raise LensError(f"cannot parse time '{text}'. Use ISO-8601, 'start+30m' or 'end-2h'") from None
+    return _to_instant(moment, tz)
+
+
+def _to_instant(moment: datetime, tz: tzinfo) -> int:
+    try:
+        return to_ns(moment, tz)
+    except (ValueError, OverflowError) as error:
+        raise LensError(str(error)) from None
 
 
 def _resolve_relative(match: re.Match[str], data: Window) -> int:
@@ -53,10 +72,11 @@ def _resolve_clock(match: re.Match[str], data: Window, tz: tzinfo) -> int:
 
     clock = _clock_time(match)
     days = sorted({first_day, last_day})
-    candidates = [to_ns(datetime.combine(day, clock), tz) for day in days]
+    candidates = [ns for day in days for ns in wall_clock_to_ns(datetime.combine(day, clock), tz)]
     inside = [ns for ns in candidates if data.start <= ns <= data.end]
     if len(inside) > 1:
-        raise LensError(f"'{text}' is ambiguous: it occurs on more than one day")
+        options = " or ".join(from_ns(ns, tz).isoformat() for ns in inside)
+        raise LensError(f"'{text}' is ambiguous. Use {options}")
     if inside:
         return inside[0]
     if len(candidates) == 1:  # slightly before or after single-day data is still clear

@@ -27,7 +27,8 @@ Statistics and a timeline of the whole recording. Never lists raw samples.
 
 ### `zoom(start, end, signals=None)`
 
-The same for a window, or every raw sample if they fit. A window that reaches beyond the data is shortened.
+The same for a window, or every raw sample if they fit. A window that reaches beyond the data is
+shortened, and the answer says so.
 
 ### `find(signal, op, value, *, min_duration=0, start=None, end=None)`
 
@@ -37,7 +38,7 @@ Every interval in which the condition holds.
 |---|---|
 | `op` | `>`, `>=`, `<`, `<=`, `==` or `!=`. State signals support only `==` and `!=` |
 | `value` | A number, or the name of a state |
-| `min_duration` | Leave out shorter intervals, in **seconds** |
+| `min_duration` | Leave out shorter intervals, in **seconds**, 0 or more |
 | `start`, `end` | Search only this window |
 
 ### `compare(start, end, baseline_start, baseline_end, signals=None)`
@@ -76,7 +77,7 @@ The same four tools as LangChain tools. Needs the `langchain` extra.
 | `"2026-03-02T12:30:00"` | ISO-8601, with or without a zone |
 | `"start"`, `"end"` | First and last sample of the recording |
 | `"start+30m"`, `"end-1.5h"` | Relative to them, with `s`, `m`, `h`, `d` or `w` |
-| `"12:30"`, `"12:30:05.250"` | Clock time, if it can only mean one moment in the recording |
+| `"12:30"`, `"12:30:05.250"` | Clock time, if it can only mean one moment in the recording. Otherwise the error lists the options |
 
 Both ends of a window are included.
 

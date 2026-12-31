@@ -33,8 +33,31 @@ class Window(NamedTuple):
 
 def to_ns(moment: datetime, tz: tzinfo = timezone.utc) -> int:
     """Convert a datetime; one without a time zone is wall-clock time in ``tz``."""
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=tz)
+    if moment.tzinfo is not None:
+        return _aware_to_ns(moment)
+    candidates = wall_clock_to_ns(moment, tz)
+    if len(candidates) == 1:
+        return candidates[0]
+    if not candidates:
+        raise ValueError(f"{moment} does not exist in {tz}: the clocks skip it")
+    options = " or ".join(from_ns(ns, tz).isoformat() for ns in candidates)
+    raise ValueError(f"{moment} happens twice in {tz}: add the UTC offset ({options})")
+
+
+def wall_clock_to_ns(moment: datetime, tz: tzinfo) -> list[int]:
+    """Every instant at which clocks in ``tz`` show this time.
+
+    Usually one. None or two when daylight saving time starts or ends.
+    """
+    earlier, later = (moment.replace(tzinfo=tz, fold=fold) for fold in (0, 1))
+    if earlier.utcoffset() == later.utcoffset():
+        return [_aware_to_ns(earlier)]
+    candidates = [_aware_to_ns(earlier), _aware_to_ns(later)]
+    shown = moment.replace(tzinfo=None, fold=0)
+    return [ns for ns in candidates if from_ns(ns, tz).replace(tzinfo=None, fold=0) == shown]
+
+
+def _aware_to_ns(moment: datetime) -> int:
     return (moment - _EPOCH) // timedelta(microseconds=1) * MICROSECOND
 
 

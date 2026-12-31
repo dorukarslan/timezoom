@@ -56,3 +56,8 @@ def test_more_cuts_never_describe_the_signal_worse():
         errors.append(((signal.values - grid.aggregate(bounds).means[0][segment]) ** 2).sum())
     assert (np.diff(errors) <= 1e-6).all()
     assert errors[-1] < errors[0] / 10
+
+
+def test_timeline_starts_with_the_window():
+    lens = Lens(frame(np.random.default_rng(0).normal(size=20_000), start="2026-01-01 08:00:07"))
+    assert "start|x\n2026-01-01 08:00:07|" in lens.overview()

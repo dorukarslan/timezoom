@@ -52,3 +52,31 @@ def test_booleans_with_missing_values_become_a_switch():
     assert signal.labels == ("off", "on")
     assert signal.values.tolist() == [1, 0]
     assert signal.missing == 1
+
+
+def test_naive_times_in_a_repeated_hour_are_rejected():
+    with pytest.raises(ValueError, match="happens twice in Europe/Berlin"):
+        Lens({"x": (["2026-10-25T02:30"], [1])}, tz="Europe/Berlin")
+
+
+def test_missing_values_are_counted_per_window():
+    values = [1.0, np.nan, 3.0, np.nan, np.nan, 6.0]
+    lens = Lens({"x": (range(6), values)})
+    assert "2 samples and 1 missing values, all shown exactly" in lens.zoom("start", "start+2s")
+    assert "1 samples and 2 missing values, all shown exactly" in lens.zoom("start+3s", "end")
+    assert "3 missing values ignored" in lens.overview()
+
+
+def test_many_numbers_stored_as_text_are_rejected_but_codes_are_states():
+    with pytest.raises(ValueError, match="numbers stored as text"):
+        Lens({"x": (range(300), [f"{i / 7:.3f}" for i in range(300)])})
+    assert "states 1 50%, 2 50%" in Lens({"gear": (range(4), ["1", "1", "2", "2"])}).overview()
+
+
+def test_names_and_labels_cannot_break_the_layout():
+    lens = Lens({"a|b\nc": ([0, 1], ["x|y", "z\n- fake: n=1"])})
+    assert lens.overview().count("\n") == lens.overview(["a|b\nc"]).count("\n") == 5
+    assert "a¦b c" in lens.overview()
+    assert "1 interval(s)" in lens.find("a|b\nc", "==", "x|y")
+    with pytest.raises(ValueError, match="must differ"):
+        Lens({"a|b": ([0], [1]), "a¦b": ([0], [1])})

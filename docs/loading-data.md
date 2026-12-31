@@ -46,6 +46,9 @@ print(lens.overview().splitlines()[0])
 2026-07-01 08:00:00 to 2026-07-01 08:01:00 (Europe/Berlin, 1m) | 2 samples
 ```
 
+When clocks go back, one hour happens twice, and a time without a zone can mean two moments. Such times are rejected
+with an error, as are times that the clocks skip in spring. Pass times with a zone or in UTC to avoid this.
+
 Samples may be in any order. Several samples with the same timestamp are all kept. A missing timestamp is an
 error, because there is no safe place to put the sample.
 
@@ -70,12 +73,16 @@ print(lens.overview().splitlines()[1])
 - door: n=5 every ~1m; states off 60%, on 40%; 2 changes; 1 missing values ignored
 ```
 
+Numbers stored as text, common in CSV and JSON data, are rejected when there are more than 20 different ones. Convert
+them to numbers first.
+
 A numeric code such as `0`, `1`, `2` for a mode is treated as a measurement. Convert it to strings if a mean makes
 no sense for it.
 
 ## Gaps
 
-A silence of more than 10 times a signal's usual sampling distance is reported as a data gap. `find` never claims
+A silence of more than 10 times a signal's usual sampling distance is reported as a data gap. This includes a signal
+that starts late or stops early: `no data after 08:59:59 (1h)`. `find` never claims
 that a condition held during a gap.
 
 ## Events: aggregate them first
@@ -112,5 +119,5 @@ Days without orders correctly appear as `0`.
 ## What reaches the model
 
 Raw data stays in your process; only the answers are sent. Those answers do contain real values, and signal names
-and state labels appear exactly as you provide them. If they come from users, treat them like any other
-untrusted text in a prompt.
+and state labels appear as you provide them. Line breaks and `|` in them are replaced, so they cannot break the
+layout, but the words remain. If they come from users, treat them like any other untrusted text in a prompt.

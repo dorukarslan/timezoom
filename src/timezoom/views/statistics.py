@@ -14,11 +14,12 @@ from ..formatting import (
     decimals_for,
     format_duration,
     format_exact,
-    format_gaps,
+    format_holes,
     format_number,
     standalone_clock,
 )
 from ..series import Series
+from ..timestamps import Window
 
 _STATES_LISTED = 4
 _OMITTED_NAMES_SHARE = 6  # names of omitted signals may use 1/6 of the budget
@@ -35,13 +36,13 @@ class StatisticsView:
 
     @classmethod
     def create(
-        cls, heading: str, signals: Sequence[Series], tz: tzinfo, budget: TokenBudget
+        cls, heading: str, signals: Sequence[Series], window: Window, tz: tzinfo, budget: TokenBudget
     ) -> StatisticsView:
-        gaps = [signal.gaps() for signal in signals if len(signal)]
-        are_shared = len(gaps) > 1 and bool(gaps[0]) and all(other == gaps[0] for other in gaps)
+        holes = [signal.holes(window) for signal in signals if len(signal)]
+        are_shared = len(holes) > 1 and any(holes[0]) and all(other == holes[0] for other in holes)
         if are_shared:  # state them once instead of once per signal
-            heading += f"\nAll signals: {format_gaps(gaps[0], standalone_clock(signals, tz))}"
-        lines = [_describe(signal, tz, with_gaps=not are_shared) for signal in signals]
+            heading += f"\nAll signals: {'; '.join(format_holes(holes[0], standalone_clock(signals, tz)))}"
+        lines = [_describe(signal, window, tz, with_holes=not are_shared) for signal in signals]
         return cls(heading, [signal.name for signal in signals], lines, budget)
 
     def render(self, count: int) -> str:
@@ -58,13 +59,13 @@ class StatisticsView:
         return f"({len(names)} more signals not listed; name them to see them)"
 
 
-def _describe(signal: Series, tz: tzinfo, with_gaps: bool) -> str:
+def _describe(signal: Series, window: Window, tz: tzinfo, with_holes: bool) -> str:
     if not len(signal):
         return f"- {signal.title}: no samples"
     format_time = standalone_clock([signal], tz)
     facts = [_sampling(signal), *_value_facts(signal, format_time)]
-    if with_gaps and (gaps := signal.gaps()):
-        facts.append(format_gaps(gaps, format_time))
+    if with_holes:
+        facts += format_holes(signal.holes(window), format_time)
     if signal.missing:
         facts.append(f"{signal.missing} missing values ignored")
     return f"- {signal.title}: {'; '.join(facts)}"

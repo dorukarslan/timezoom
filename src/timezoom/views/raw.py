@@ -38,6 +38,8 @@ def render_raw(heading: str, signals: Sequence[Series], tz: tzinfo) -> str:
         note = "+ = seconds after the last @ time"
         names = join_row(["+s", names])
         body = _with_offsets(rows, clock)
+    if missing := sum(signal.missing for signal in signals):
+        heading += f" and {missing} missing values"
     return "\n".join([f"{heading}, all shown exactly", note, names, *body])
 
 

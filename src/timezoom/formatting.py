@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import math
+import re
 from collections.abc import Callable, Iterable, Sequence
 from datetime import date, datetime, tzinfo
 
 import numpy as np
 
-from .series import Series
+from .series import Holes, Series
 from .timestamps import MICROSECOND, MILLISECOND, MINUTE, SECOND, Window, from_ns
 
 TimeFormatter = Callable[[int], str]
@@ -16,6 +18,14 @@ _SIGNIFICANT_DIGITS = 3
 _LARGEST_EXACT_INTEGER = 1e15
 _DURATION_UNITS = (("d", 86400), ("h", 3600), ("m", 60), ("s", 1))
 _GAPS_LISTED = 3
+
+
+_CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
+
+
+def clean_text(text: str) -> str:
+    """Make a name or label safe to print: it cannot start a new line or a new cell."""
+    return _CONTROL_CHARACTERS.sub(" ", text).replace("|", "¦")
 
 
 def join_row(cells: Iterable[str]) -> str:
@@ -62,11 +72,27 @@ def format_duration(ns: float) -> str:
 
 
 def format_window(window: Window, tz: tzinfo) -> str:
-    start, end = (f"{from_ns(ns, tz):%Y-%m-%d %H:%M:%S}" for ns in window)
+    moments = [from_ns(ns, tz) for ns in window]
+    start, end = (f"{moment:%Y-%m-%d} {format_clock(moment, SECOND)}" for moment in moments)
     return f"{start} to {end} ({tz}, {format_duration(window.duration)})"
 
 
-def format_gaps(gaps: Sequence[Window], format_time: TimeFormatter) -> str:
+def format_holes(holes: Holes, format_time: TimeFormatter) -> list[str]:
+    facts = []
+    if holes.before:
+        facts.append(
+            f"no data before {format_time(holes.before.end)} ({format_duration(holes.before.duration)})"
+        )
+    if holes.gaps:
+        facts.append(_format_gaps(holes.gaps, format_time))
+    if holes.after:
+        facts.append(
+            f"no data after {format_time(holes.after.start)} ({format_duration(holes.after.duration)})"
+        )
+    return facts
+
+
+def _format_gaps(gaps: Sequence[Window], format_time: TimeFormatter) -> str:
     longest = sorted(gaps, key=lambda gap: -gap.duration)[:_GAPS_LISTED]
     listed = [
         f"{format_time(gap.start)}-{format_time(gap.end)} ({format_duration(gap.duration)})"
@@ -86,16 +112,24 @@ def clock_resolution(signals: Iterable[Series]) -> int:
 
 
 def format_clock(moment: datetime, resolution: int) -> str:
+    """Clock time, with the UTC offset if this time happens twice that day."""
     if resolution % MINUTE == 0:
-        return f"{moment:%H:%M}"
-    if resolution % SECOND == 0:
-        return f"{moment:%H:%M:%S}"
-    timespec = "milliseconds" if resolution % MILLISECOND == 0 else "microseconds"
-    return moment.time().isoformat(timespec)
+        timespec = "minutes"
+    elif resolution % SECOND == 0:
+        timespec = "seconds"
+    else:
+        timespec = "milliseconds" if resolution % MILLISECOND == 0 else "microseconds"
+    happens_twice = moment.utcoffset() != moment.replace(fold=1 - moment.fold).utcoffset()
+    if not happens_twice:
+        moment = moment.replace(tzinfo=None)
+    return moment.isoformat(timespec=timespec).partition("T")[2]
 
 
 class RunningClock:
-    """Formats consecutive times, writing the date only when it changes."""
+    """Formats consecutive times, writing the date only when it changes.
+
+    A time that ``resolution`` cannot show is written more precisely, never rounded.
+    """
 
     def __init__(self, tz: tzinfo, resolution: int):
         self._tz = tz
@@ -104,7 +138,7 @@ class RunningClock:
 
     def __call__(self, ns: int) -> str:
         moment = from_ns(ns, self._tz)
-        text = format_clock(moment, self._resolution)
+        text = format_clock(moment, math.gcd(self._resolution, int(ns)))
         if moment.date() == self._last_date:
             return text
         self._last_date = moment.date()
