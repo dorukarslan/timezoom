@@ -99,6 +99,7 @@ motor_temp > 90°C | 2026-03-02 08:00:00 to 2026-03-02 15:59:59 (UTC, 7h59m)
 1 interval(s), total 4m38s, 27900 samples checked
 start|end|duration|peak
 2026-03-02 10:31:14|10:35:52|4m38s|109.4
+Not recorded, so not checked: 1 data gap(s): 14:06:39-14:21:40 (15m1s)
 ```
 
 **`compare()`: is this normal?** Signals are ranked by how far they moved from a baseline.

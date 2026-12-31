@@ -87,7 +87,7 @@ def test_signal_that_dies_or_starts_late_is_reported(alive, message):
 def test_every_answer_says_that_a_signal_stopped():
     lens = Lens({"steady": (range(7200), range(7200)), "x": (range(4500), range(4500))})
     stopped = "no data after 01:14:59"
-    assert f"condition unknown: {stopped} (45m)" in lens.find("x", ">", 9000)
+    assert f"Not recorded, so not checked: {stopped} (45m)" in lens.find("x", ">", 9000)
     assert "coverage 24%" in lens.compare("start+1h", "end", "start", "start+1h", ["x"])
     assert "coverage" not in lens.compare("start+1h", "end", "start", "start+1h", ["steady"])
     assert f"all shown exactly\nx: {stopped} (31s)\n" in lens.zoom("start+4490s", "start+4530s", ["x"])
@@ -95,10 +95,21 @@ def test_every_answer_says_that_a_signal_stopped():
     assert f"\nx: {stopped} (31s)\n" in both and "steady: no data" not in both
 
 
-def test_find_says_where_the_condition_is_unknown():
+def test_find_lists_when_data_is_missing():
     values = [1.0] * 100 + [np.nan] * 5 + [1.0] * 100
     lens = Lens({"x": ([*range(100), *range(1000, 1105)], values)})
-    assert "condition unknown: 1 data gap(s), total 15m6s, 5 missing values" in lens.find("x", ">", 5)
+    silence = "Not recorded, so not checked: 1 data gap(s): 00:01:39-00:16:45 (15m6s), 5 missing values"
+    assert lens.find("x", ">", 5).endswith(silence)
+    assert lens.find("x", "<", 5).endswith(silence)
+
+
+def test_find_says_plainly_that_nothing_was_found():
+    lens = Lens({"x": (range(100), [1, 9] * 50), "door": (range(100), ["open", "shut"] * 50)})
+    nothing = "0 interval(s): no recorded sample meets this condition"
+    assert f"{nothing} (recorded values: 1 to 9). 100 samples checked." in lens.find("x", ">", 9)
+    assert nothing in lens.find("x", ">", 9, min_duration=60)
+    assert "never held that long (recorded values: 1 to 9)" in lens.find("x", ">", 8, min_duration=60)
+    assert f"{nothing}. 1 samples checked." in lens.find("door", "==", "shut", end="start")
 
 
 def test_signal_with_a_single_sample_reports_the_silence():

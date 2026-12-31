@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3 (2026-12-31)
+
+Fixed
+
+- `find` says plainly when nothing was found, and gives the range of the recorded values. The words "condition unknown"
+  in 0.1.2 led a small model to answer "yes"
+- `find` lists when data is missing, on a line of its own, instead of only the total duration
+
 ## 0.1.2 (2026-12-31)
 
 Fixed
