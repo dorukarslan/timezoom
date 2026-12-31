@@ -110,12 +110,15 @@ print(lens.find("motor_temp", ">", 90, min_duration=60))
 
 ```text
 motor_temp > 90°C for at least 1m | 2026-03-02 08:00:00 to 2026-03-02 15:59:59 (UTC, 7h59m)
-1 interval(s), total 4m38s, 27900 samples checked; condition unknown: 1 data gap(s), total 15m1s
+1 interval(s), total 4m38s, 27900 samples checked
 start|end|duration|peak
 2026-03-02 10:31:14|10:35:52|4m38s|109.4
+Not recorded, so not checked: 1 data gap(s): 14:06:39-14:21:40 (15m1s)
 ```
 
-`condition unknown` lists the time without data: nobody can say whether the condition held then.
+`Not recorded, so not checked` lists when data is missing. It is kept apart from the result, because a model tends to
+read a hedged "0 intervals" as "yes, it happened". If nothing was found, the answer says so and gives the range of the
+recorded values.
 
 `start` and `end` are the first and last sample that meet the condition, so a single sample has a duration of
 `0ms`. `peak` is the highest value of the interval; for the other operators it is `low`, the lowest. If there are
