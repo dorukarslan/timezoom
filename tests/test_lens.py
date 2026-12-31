@@ -84,6 +84,28 @@ def test_signal_that_dies_or_starts_late_is_reported(alive, message):
     assert message in x and "no data" not in steady
 
 
+def test_every_answer_says_that_a_signal_stopped():
+    lens = Lens({"steady": (range(7200), range(7200)), "x": (range(4500), range(4500))})
+    stopped = "no data after 01:14:59"
+    assert f"condition unknown: {stopped} (45m)" in lens.find("x", ">", 9000)
+    assert "coverage 24%" in lens.compare("start+1h", "end", "start", "start+1h", ["x"])
+    assert "coverage" not in lens.compare("start+1h", "end", "start", "start+1h", ["steady"])
+    assert f"all shown exactly\nx: {stopped} (31s)\n" in lens.zoom("start+4490s", "start+4530s", ["x"])
+    both = lens.zoom("start+4490s", "start+4530s")
+    assert f"\nx: {stopped} (31s)\n" in both and "steady: no data" not in both
+
+
+def test_find_says_where_the_condition_is_unknown():
+    values = [1.0] * 100 + [np.nan] * 5 + [1.0] * 100
+    lens = Lens({"x": ([*range(100), *range(1000, 1105)], values)})
+    assert "condition unknown: 1 data gap(s), total 15m6s, 5 missing values" in lens.find("x", ">", 5)
+
+
+def test_signal_with_a_single_sample_reports_the_silence():
+    lens = Lens({"x": (range(600), range(600)), "boot": ([0], [1])})
+    assert "boot: n=1; constant 1; no data after 00:00 (9m59s)" in lens.overview()
+
+
 def test_window_that_starts_inside_a_gap_reports_it():
     lens = Lens({"x": ([*range(100), *range(1000, 4000)], np.arange(3100))})
     assert "no data before 00:16:40 (8m20s)" in lens.zoom("start+500s", "end", budget=300)

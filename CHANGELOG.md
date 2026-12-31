@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.2 (2026-12-31)
+
+Fixed
+
+- `find`, `compare` and raw `zoom` answers say when a signal has no data for part of the window. Before, only the
+  statistics did
+- A signal with a single sample reports the silence around it
+- A time offset with hundreds of digits is an error text instead of an exception
+- The texts `""`, `"nan"` and `"null"` are missing values instead of states
+
+Changed
+
+- The timeline note says that a row's time is not the time of its extreme
+- The tool descriptions tell the model where to find extremes and data gaps
+
 ## 0.1.1 (2026-12-31)
 
 Fixed

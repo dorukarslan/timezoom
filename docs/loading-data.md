@@ -47,7 +47,25 @@ print(lens.overview().splitlines()[0])
 ```
 
 When clocks go back, one hour happens twice, and a time without a zone can mean two moments. Such times are rejected
-with an error, as are times that the clocks skip in spring. Pass times with a zone or in UTC to avoid this.
+with an error, as are times that the clocks skip in spring. Pass times in UTC or with a zone to avoid this. For an
+unbroken recording in local time, pandas can tell the two hours apart from their order:
+
+```python
+local = pd.to_datetime(["2026-10-25 02:00", "2026-10-25 02:30", "2026-10-25 02:00", "2026-10-25 02:30"])
+aware = local.tz_localize("Europe/Berlin", ambiguous="infer")
+print(Lens(pd.DataFrame({"x": [1, 2, 3, 4]}, index=aware), tz="Europe/Berlin").zoom("start", "end"))
+```
+
+```text
+2026-10-25 02:00:00+02:00 to 2026-10-25 02:30:00+01:00 (Europe/Berlin, 1h30m) | 4 samples, all shown exactly
+@ = time of the next row; rows after it are 1800s apart
+x
+@2026-10-25 02:00+02:00
+1
+2
+3
+4
+```
 
 Samples may be in any order. Several samples with the same timestamp are all kept. A missing timestamp is an
 error, because there is no safe place to put the sample.
@@ -59,7 +77,7 @@ error, because there is no safe place to put the sample.
 | Numbers | A measurement |
 | Booleans | A state signal with the states `off` and `on` |
 | Strings | A state signal, one state per distinct string |
-| `None`, `NaN`, `pandas.NA`, infinity | Ignored and counted |
+| `None`, `NaN`, `pandas.NA`, infinity, and the texts `""`, `"nan"` and `"null"` | Ignored and counted |
 
 State signals show shares of time samples instead of means:
 
@@ -74,7 +92,8 @@ print(lens.overview().splitlines()[1])
 ```
 
 Numbers stored as text, common in CSV and JSON data, are rejected when there are more than 20 different ones. Convert
-them to numbers first.
+them to numbers first. With fewer different values they are kept as states, because they may be codes, so convert short
+recordings yourself too.
 
 A numeric code such as `0`, `1`, `2` for a mode is treated as a measurement. Convert it to strings if a mean makes
 no sense for it.

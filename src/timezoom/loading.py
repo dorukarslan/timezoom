@@ -12,6 +12,7 @@ from .formatting import clean_text
 from .series import SWITCH_LABELS, Series
 from .timestamps import times_to_ns
 
+_MISSING_TEXTS = {"", "nan", "null"}  # how CSV and JSON exports write a missing value
 _MAX_NUMERIC_STATES = 20  # "1", "2", "3" may name gears; more distinct numbers are measurements
 
 
@@ -79,6 +80,8 @@ def _is_number(text: str) -> bool:
 
 
 def _is_missing(item: Any) -> bool:
+    if isinstance(item, str):
+        return item.strip().lower() in _MISSING_TEXTS
     # pandas.NA refuses comparison, so it is recognised by name; NaN is not equal to itself.
     return item is None or type(item).__name__ == "NAType" or item != item
 

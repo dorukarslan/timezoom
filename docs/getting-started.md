@@ -44,7 +44,7 @@ print(lens.overview())
 2026-05-03 07:30:00 to 2026-05-03 08:09:59 (UTC, 39m59s) | 4800 samples
 - heart_rate [bpm]: n=2400 every ~1s; min 141 @07:30:00; max 174 @07:57:00; mean 149.5; first 141; last 144
 - speed [km/h]: n=2400 every ~1s; min 10.2 @07:30:00; max 15.5 @07:37:00; mean 11.39; first 10.2; last 10.2
-Timeline: each row lasts until the next one; rows are denser where signals change. Cells: mean[min..max], range shown only if it exceeds 5% of the signal's span; - = no data.
+Timeline: each row lasts until the next one; rows are denser where signals change. Cells: mean[min..max], range shown only if it exceeds 5% of the signal's span; - = no data. A row's time is not the time of its extreme: see min and max above, or zoom in.
 start|heart_rate|speed
 2026-05-03 07:30:00|141|10.2
 07:37:00|172|15.5

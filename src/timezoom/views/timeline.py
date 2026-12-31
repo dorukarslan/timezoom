@@ -13,7 +13,8 @@ from ..timestamps import Window
 
 _NOTE = (
     "Timeline: each row lasts until the next one; rows are denser where signals change. "
-    "Cells: mean[min..max], range shown only if it exceeds 5% of the signal's span; - = no data."
+    "Cells: mean[min..max], range shown only if it exceeds 5% of the signal's span; - = no data. "
+    "A row's time is not the time of its extreme: see min and max above, or zoom in."
 )
 _VISIBLE_RANGE_SHARE = 0.05
 _BRIEF_STATE_SHARE = 0.01

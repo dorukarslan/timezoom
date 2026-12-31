@@ -18,7 +18,7 @@ from ..formatting import (
     format_number,
     standalone_clock,
 )
-from ..series import Series
+from ..series import Series, shared_holes
 from ..timestamps import Window
 
 _STATES_LISTED = 4
@@ -38,11 +38,10 @@ class StatisticsView:
     def create(
         cls, heading: str, signals: Sequence[Series], window: Window, tz: tzinfo, budget: TokenBudget
     ) -> StatisticsView:
-        holes = [signal.holes(window) for signal in signals if len(signal)]
-        are_shared = len(holes) > 1 and any(holes[0]) and all(other == holes[0] for other in holes)
-        if are_shared:  # state them once instead of once per signal
-            heading += f"\nAll signals: {'; '.join(format_holes(holes[0], standalone_clock(signals, tz)))}"
-        lines = [_describe(signal, window, tz, with_holes=not are_shared) for signal in signals]
+        shared = shared_holes(signals, window)
+        if shared:  # state them once instead of once per signal
+            heading += f"\nAll signals: {'; '.join(format_holes(shared, standalone_clock(signals, tz)))}"
+        lines = [_describe(signal, window, tz, with_holes=not shared) for signal in signals]
         return cls(heading, [signal.name for signal in signals], lines, budget)
 
     def render(self, count: int) -> str:
