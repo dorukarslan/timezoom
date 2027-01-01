@@ -5,13 +5,13 @@ import json
 
 import pytest
 
-from timezoom.tools import TOOLS
+from timezoom import Lens
 
 
 @pytest.mark.parametrize("provider", ["anthropic", "openai", "openai-responses", "mistral", "gemini"])
 def test_tool_definitions(day, provider):
     names = [t.get("name") or t["function"]["name"] for t in day.tools(provider)]
-    assert names == ["ts_overview", "ts_zoom", "ts_find", "ts_compare"]
+    assert names == ["ts_overview", "ts_zoom", "ts_find", "ts_at", "ts_compare"]
     json.dumps(day.tools(provider))
 
 
@@ -35,6 +35,10 @@ def test_tool_calls(day):
         ("ts_find", {"signal": "speed", "op": "~", "value": "1"}, "unknown operator"),
         ("ts_find", {"signal": "speed", "op": ">", "value": "fast"}, "numeric"),
         ("ts_find", {"signal": "ignition", "op": ">", "value": "on"}, "use == or !="),
+        ("ts_at", {"time": "2026-03-02"}, "add a time"),
+        ("ts_at", {"time": "20:00"}, "outside the data"),
+        ("ts_at", {"time": "max ignition"}, "state signal"),
+        ("ts_at", {"time": "max rpm"}, "Available: speed"),
         ("ts_overview", "{bad", "not valid JSON"),
         ("ts_overview", "[1]", "JSON object"),
         ("ts_overview", {"signals": 5}, "list of names"),
@@ -69,6 +73,9 @@ def test_no_argument_can_crash_a_call(day):
         "25:00",
         "end+9999999999d",
         "start+" + "9" * 400 + "w",
+        "max speed",
+        "2026-02-30",
+        "9999-12-31",
         "nan",
         10**400,
         [],
@@ -76,7 +83,20 @@ def test_no_argument_can_crash_a_call(day):
         {},
         {"a": 1},
     ]
-    for tool in TOOLS:
+    for tool in day.tool_specs:
         for first, second in itertools.product(odd, repeat=2):
             arguments = {name: first if i % 2 else second for i, name in enumerate(tool.properties)}
             assert isinstance(day.call(tool.name, arguments), str)
+
+
+def test_common_variations_are_understood(day):
+    exact = day.call("ts_find", {"signal": "ignition", "op": "==", "value": "off"})
+    varied = day.call("ts_find", {"signal": "Ignition", "op": "=", "value": "off"})
+    assert varied == exact
+    assert day.call("ts_overview", {"signals": ["SPEED", "speed"]}) == day.overview(["speed"])
+
+
+def test_names_that_differ_only_in_case_are_not_mixed_up():
+    lens = Lens({"T": (range(3), [1, 1, 1]), "t": (range(3), [2, 2, 2]), "gear": (range(3), ["P", "p", "D"])})
+    assert "constant 1" in lens.overview(["T"]) and "constant 2" in lens.overview(["t"])
+    assert "1 interval(s)" in lens.find("gear", "==", "p") and "1 interval(s)" in lens.find("gear", "==", "d")

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
@@ -32,72 +33,93 @@ class ToolSpec:
         return schema
 
 
-def _time(meaning: str) -> JsonObject:
-    formats = "ISO-8601, 'start+30m', 'end-2h', or HH:MM if the data covers a single day"
-    return {"type": "string", "description": f"{meaning}. {formats}."}
-
-
 _SIGNALS: JsonObject = {
     "type": "array",
     "items": {"type": "string"},
-    "description": "Signal names. Omit for all signals; naming fewer gives more time detail.",
+    "description": "Signal names. Omit for all signals; naming fewer gives more detail.",
 }
 
-TOOLS = (
-    ToolSpec(
-        name="ts_overview",
-        method="overview",
-        description=(
-            "Exact statistics per signal, with the times of its minimum and maximum, its data gaps and "
-            "missing values, and a timeline of the whole recording. Call this first."
+
+def describe_tools(examples: str, duration_unit: str) -> tuple[ToolSpec, ...]:
+    """The tools, in the words of one kind of axis.
+
+    ``examples`` lists the time expressions that a model may write.
+    """
+
+    def moment(meaning: str) -> JsonObject:
+        return {"type": "string", "description": f"{meaning}. {examples[0].upper()}{examples[1:]}."}
+
+    return (
+        ToolSpec(
+            name="ts_overview",
+            method="overview",
+            description=(
+                "Exact statistics per signal, with the times of its minimum and maximum, its data gaps and "
+                "missing values, and a timeline of the whole recording. Call this first."
+            ),
+            properties={"signals": _SIGNALS},
         ),
-        properties={"signals": _SIGNALS},
-    ),
-    ToolSpec(
-        name="ts_zoom",
-        method="zoom",
-        description=(
-            "Look closer at a time window. Narrower windows and fewer signals reveal more detail; "
-            "small windows return every raw sample exactly."
+        ToolSpec(
+            name="ts_zoom",
+            method="zoom",
+            description=(
+                "Look closer at a window. Narrower windows and fewer signals reveal more detail; "
+                "small windows return every raw sample exactly."
+            ),
+            properties={"start": moment("Window start"), "end": moment("Window end"), "signals": _SIGNALS},
+            required=("start", "end"),
         ),
-        properties={"start": _time("Window start"), "end": _time("Window end"), "signals": _SIGNALS},
-        required=("start", "end"),
-    ),
-    ToolSpec(
-        name="ts_find",
-        method="find",
-        description=(
-            "List every interval where a signal meets a condition, checked against all raw samples. "
-            "Use this for 'when', 'how often' and 'how long' questions instead of reading tables. "
-            "Missing data is not a value to search for: data gaps are listed by ts_overview and ts_zoom."
+        ToolSpec(
+            name="ts_find",
+            method="find",
+            description=(
+                "List every interval where a signal meets a condition, checked against all raw samples. "
+                "Use this for 'when', 'how often' and 'how long' questions instead of reading tables. "
+                "Missing data is not a value to search for: overviews and zooms list data gaps."
+            ),
+            properties={
+                "signal": {"type": "string", "description": "Signal name."},
+                "op": {"type": "string", "enum": list(OPERATORS)},
+                "value": {"type": "string", "description": "Number, or state name for state signals."},
+                "min_duration": {
+                    "type": "number",
+                    "description": f"Ignore shorter intervals ({duration_unit}).",
+                },
+                "start": moment("Window start"),
+                "end": moment("Window end"),
+            },
+            required=("signal", "op", "value"),
         ),
-        properties={
-            "signal": {"type": "string", "description": "Signal name."},
-            "op": {"type": "string", "enum": list(OPERATORS)},
-            "value": {"type": "string", "description": "Number, or state name for state signals."},
-            "min_duration": {"type": "number", "description": "Ignore shorter intervals (seconds)."},
-            "start": _time("Optional window start"),
-            "end": _time("Optional window end"),
-        },
-        required=("signal", "op", "value"),
-    ),
-    ToolSpec(
-        name="ts_compare",
-        method="compare",
-        description=(
-            "Compare a window with a baseline window and rank signals by how much they shifted. "
-            "Use this for 'is this normal?' questions."
+        ToolSpec(
+            name="ts_at",
+            method="at",
+            description=(
+                "The value of every signal at one moment. Use this for 'what was X when Y was highest?' "
+                "questions: time 'max Y' finds that moment itself, so do not read it from a timeline."
+            ),
+            properties={
+                "time": {"type": "string", "description": f"'max <signal>', 'min <signal>', or: {examples}."},
+                "signals": {**_SIGNALS, "description": "Signal names. Omit for all signals."},
+            },
+            required=("time",),
         ),
-        properties={
-            "start": _time("Window start"),
-            "end": _time("Window end"),
-            "baseline_start": _time("Baseline start"),
-            "baseline_end": _time("Baseline end"),
-            "signals": _SIGNALS,
-        },
-        required=("start", "end", "baseline_start", "baseline_end"),
-    ),
-)
+        ToolSpec(
+            name="ts_compare",
+            method="compare",
+            description=(
+                "Compare a window with a baseline window and rank signals by how much they shifted. "
+                "Use this for 'is this normal?' questions."
+            ),
+            properties={
+                "start": moment("Window start"),
+                "end": moment("Window end"),
+                "baseline_start": moment("Baseline start"),
+                "baseline_end": moment("Baseline end"),
+                "signals": _SIGNALS,
+            },
+            required=("start", "end", "baseline_start", "baseline_end"),
+        ),
+    )
 
 
 def _anthropic(tool: ToolSpec) -> JsonObject:
@@ -126,23 +148,40 @@ _PROVIDER_FORMATS: dict[str, Callable[[ToolSpec], JsonObject]] = {
 }
 
 
-def definitions(provider: str) -> list[JsonObject]:
-    """All tools in the format that a provider's API expects."""
+def definitions(tools: Sequence[ToolSpec], provider: str) -> list[JsonObject]:
+    """Tools in the format that a provider's API expects."""
     if provider not in _PROVIDER_FORMATS:
         *others, last = _PROVIDER_FORMATS
         raise ValueError(f"unknown provider '{provider}'. Use {', '.join(others)} or {last}")
-    return [_PROVIDER_FORMATS[provider](tool) for tool in TOOLS]
+    return [_PROVIDER_FORMATS[provider](tool) for tool in tools]
 
 
-def run(target: object, name: str, arguments: Mapping[str, Any] | str | None) -> str:
-    """Validate a model's tool call and run it on ``target``, usually a ``Lens``.
+class Toolbox(ABC):
+    """Something whose methods a model can call as tools."""
 
-    Raises ``LensError`` with an explanation the model can act on.
-    """
-    tool = next((tool for tool in TOOLS if tool.name == name), None)
-    if tool is None:
-        raise LensError(f"unknown tool '{name}'. Available: {', '.join(tool.name for tool in TOOLS)}")
-    return getattr(target, tool.method)(**_validate(tool, _decode(arguments)))
+    @property
+    @abstractmethod
+    def tool_specs(self) -> tuple[ToolSpec, ...]:
+        """The tools, independent of any provider."""
+
+    def tools(self, provider: str = "openai") -> list[JsonObject]:
+        """Tool definitions for 'anthropic', 'openai', 'openai-responses', 'mistral' or 'gemini'."""
+        return definitions(self.tool_specs, provider)
+
+    def call(self, name: str, arguments: Mapping[str, Any] | str | None = None) -> str:
+        """Run a tool call from a model. Bad arguments come back as text, not exceptions."""
+        try:
+            return self.run_tool(name, arguments)
+        except LensError as error:
+            return f"Error: {error}"
+
+    def run_tool(self, name: str, arguments: Mapping[str, Any] | str | None) -> str:
+        """Like ``call``, but raises ``LensError`` with an explanation the model can act on."""
+        tool = next((tool for tool in self.tool_specs if tool.name == name), None)
+        if tool is None:
+            available = ", ".join(tool.name for tool in self.tool_specs)
+            raise LensError(f"unknown tool '{name}'. Available: {available}")
+        return getattr(self, tool.method)(**_validate(tool, _decode(arguments)))
 
 
 def _decode(arguments: Mapping[str, Any] | str | None) -> JsonObject:

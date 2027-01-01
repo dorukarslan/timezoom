@@ -6,7 +6,6 @@ from langchain_core.language_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
 from timezoom.langchain import langchain_tools
-from timezoom.tools import TOOLS
 
 
 class ScriptedModel(GenericFakeChatModel):
@@ -21,8 +20,10 @@ def scripted(name, arguments, answer):
 
 def test_definitions_are_passed_on_unchanged(day):
     tools = langchain_tools(day)
-    assert [(tool.name, tool.description) for tool in tools] == [(t.name, t.description) for t in TOOLS]
-    assert [tool.args_schema for tool in tools] == [t.schema for t in TOOLS]
+    assert [(tool.name, tool.description) for tool in tools] == [
+        (t.name, t.description) for t in day.tool_specs
+    ]
+    assert [tool.args_schema for tool in tools] == [t.schema for t in day.tool_specs]
 
 
 @pytest.mark.parametrize(

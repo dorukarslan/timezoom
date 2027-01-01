@@ -124,6 +124,33 @@ recorded values.
 `0ms`. `peak` is the highest value of the interval; for the other operators it is `low`, the lowest. If there are
 too many intervals for the budget, the longest are shown, and the total still counts all of them.
 
+## At
+
+```python
+print(lens.at("min pack_voltage"))
+print(lens.at("14:10", ["speed"]))
+```
+
+```text
+At 2026-03-02 12:43:21 (UTC), min of pack_voltage: 303.7V
+Each value is the last sample at or before this moment; @ gives its time if it is earlier
+signal|value
+speed [km/h]|49.5
+soc [%]|55.5
+motor_temp [°C]|47.5
+pack_voltage [V]|303.7
+current [A]|81.5
+ignition|on
+At 2026-03-02 14:10:00 (UTC)
+Each value is the last sample at or before this moment; @ gives its time if it is earlier
+signal|value
+speed [km/h]|no data (last 68.5 @14:06:39, next 73.7 @14:21:40)
+```
+
+`first of 2 samples` after an extreme means that the signal reached that value more than once. `@` after a value gives
+the time of its sample if there is none at the exact moment. `no data` means that the signal was silent, with the
+samples before and after.
+
 ## Compare
 
 ```python

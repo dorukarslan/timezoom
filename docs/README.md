@@ -7,6 +7,7 @@ matters.
 |---|---|
 | [Getting started](getting-started.md) | install TimeZoom and see your first answers |
 | [Loading data](loading-data.md) | know which data is accepted and how it is interpreted |
+| [Loading on demand](loading-on-demand.md) | query the data only when the model asks, for a chatbot |
 | [Reading the answers](answers.md) | understand the text that the model receives |
 | [Integrations](integrations.md) | use it in a chatbot, with LangChain, a provider's SDK, MCP or the command line |
 | [How it works](how-it-works.md) | know how the budget is spent and what is lost |

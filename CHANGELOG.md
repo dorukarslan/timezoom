@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.4 (2027-01-01)
+
+Added
+
+- `at` and the tool `ts_at`: the value of every signal at one moment. `"max speed"` and `"min speed"` find the moment of
+  an extreme
+- `LazyLens`: the same tools, but a function of yours loads the data when the model asks for it
+- `Lens(hold=...)` for signals that are recorded only when they change
+- `Lens(axis="step")` for numbered steps instead of times. Pandas data numbered 0, 1, 2, ... is recognised
+- `Lens(precision=...)` rounds values, `Lens(period=...)` reports silence at the edges of a queried period
+- `Lens(min_row_gain=...)` ends a timeline when further rows explain little. Off by default
+- Overviews name signals that are unlike many similar ones, such as one host of 200
+- Time expressions: `end-5min`, `end-1h30m`, `now-5m`. `now` is the end of the data
+- A date without a time covers the whole day
+- `=` works like `==`, and names of signals and states may differ in upper and lower case if only one fits
+- `Lens` accepts a pandas `Series`, also as a value of a mapping
+
+Changed
+
+- A date as the end of a window means the end of that day. Before, it meant midnight at its beginning
+
 ## 0.1.3 (2026-12-31)
 
 Fixed

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Iterable
 from typing import NamedTuple
@@ -10,7 +11,7 @@ import numpy as np
 
 from ..budget import TokenBudget
 from ..formatting import decimals_for, format_number, join_row
-from ..series import Series
+from ..series import Series, align_states
 from ..timestamps import Window
 
 _LEGEND = "cells: mean [p5..p95]; shift in baseline standard deviations"
@@ -41,10 +42,17 @@ class _RankedRow(NamedTuple):
 
 
 def render_comparison(
-    heading: str, signals: Iterable[Series], window: Window, baseline: Window, budget: TokenBudget
+    heading: str,
+    pairs: Iterable[tuple[Series, Series]],
+    window: Window,
+    baseline: Window,
+    budget: TokenBudget,
 ) -> str:
-    """Compare every signal in a window with the same signal in a baseline window."""
-    samples = [(_Sample.take(signal, window), _Sample.take(signal, baseline)) for signal in signals]
+    """Compare signals in a window with a baseline. Each pair holds one signal as recorded for both."""
+    samples = [
+        (_Sample.take(current, window), _Sample.take(usual, baseline))
+        for current, usual in itertools.starmap(align_states, pairs)
+    ]
     rows = sorted((_compare(*pair) for pair in samples), key=lambda row: -row.score)
 
     is_incomplete = any(sample.coverage for pair in samples for sample in pair)
@@ -64,6 +72,8 @@ def _compare(window: _Sample, baseline: _Sample) -> _RankedRow:
     if not len(signal) or not len(baseline.signal):
         empty_side = "baseline" if len(signal) else "window"
         return _RankedRow(math.inf, join_row([signal.name, f"no data in {empty_side}"]))
+    if signal.is_state != baseline.signal.is_state:
+        return _RankedRow(math.inf, join_row([signal.name, "numbers in one window, states in the other"]))
     if signal.is_state:
         return _compare_states(window, baseline)
     return _compare_numbers(window, baseline)
@@ -82,8 +92,8 @@ def _compare_states(window: _Sample, baseline: _Sample) -> _RankedRow:
 
 def _compare_numbers(window: _Sample, baseline: _Sample) -> _RankedRow:
     decimals = decimals_for(max(window.signal.spread, baseline.signal.spread))
-    difference = float(window.signal.values.mean() - baseline.signal.values.mean())
-    deviation = float(baseline.signal.values.std())
+    difference = window.signal.mean() - baseline.signal.mean()
+    deviation = baseline.signal.deviation()
     if deviation > 0:
         score = abs(difference) / deviation
         shift = f"{difference / deviation:+.1f} sd"
@@ -95,9 +105,8 @@ def _compare_numbers(window: _Sample, baseline: _Sample) -> _RankedRow:
 
 
 def _distribution(sample: _Sample, decimals: int) -> str:
-    values = sample.signal.values
-    mean = format_number(values.mean(), decimals)
-    low, high = (format_number(value, decimals) for value in np.percentile(values, [5, 95]).tolist())
+    mean = format_number(sample.signal.mean(), decimals)
+    low, high = (format_number(value, decimals) for value in sample.signal.percentiles(5, 95))
     return _with_coverage(f"{mean} [{low}..{high}]", sample)
 
 

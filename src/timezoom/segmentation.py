@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from .formatting import clock_resolution
 from .series import Series
 from .timestamps import DAY, HOUR, MICROSECOND, MILLISECOND, MINUTE, SECOND, Window
 
@@ -78,8 +79,8 @@ class Grid:
         )
 
 
-def build_grid(signals: Sequence[Series], window: Window) -> Grid:
-    cell_size = _choose_cell_size(signals, window)
+def build_grid(signals: Sequence[Series], window: Window, smallest_cell: int = 0) -> Grid:
+    cell_size = _choose_cell_size(signals, window, smallest_cell)
     first_cell = window.start // cell_size
     cells = window.end // cell_size - first_cell + 1
     shape = (len(signals), cells)
@@ -95,50 +96,82 @@ def build_grid(signals: Sequence[Series], window: Window) -> Grid:
     )
     for row, signal in enumerate(signals):
         if len(signal):
-            _fill_row(grid, row, signal, signal.times // cell_size - first_cell)
+            _fill_row(grid, row, *_samples_per_cell(signal, grid.edges[:-1], cell_size), first_cell)
     return grid
 
 
-def _choose_cell_size(signals: Sequence[Series], window: Window) -> int:
+def _samples_per_cell(
+    signal: Series, cell_starts: np.ndarray, cell_size: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Times, values and weights. The value of a held signal counts in every cell that it lasts through."""
+    if signal.held_until is None:
+        return signal.times, signal.values, np.ones(len(signal))
+    ends = signal.ends
+    source = np.searchsorted(signal.times, cell_starts, "right") - 1
+    lasting = (source >= 0) & (signal.times[source] < cell_starts) & (cell_starts < ends[source])
+    times = np.concatenate([signal.times, cell_starts[lasting]])
+    sources = np.concatenate([np.arange(len(signal)), source[lasting]])
+    order = np.argsort(times, kind="stable")
+    times, sources = times[order], sources[order]
+    until = np.minimum(np.append(times[1:], signal.held_until), ends[sources])
+    durations = until - times + (times == signal.held_until)
+    return times, signal.values[sources], durations / cell_size
+
+
+def _choose_cell_size(signals: Sequence[Series], window: Window, smallest: int) -> int:
     """The finest round cell size that keeps the grid small.
 
     Cells finer than the fastest signal would place cuts between samples.
     """
-    spacings = [float(np.median(np.diff(signal.times))) for signal in signals if len(signal) > 1]
+    spacings = [_usual_spacing(signal) for signal in signals if len(signal) > 1]
     fastest = min((spacing for spacing in spacings if spacing > 0), default=0)
     largest = _CELL_SIZES[-1]
     max_inner_cells = _MAX_CELLS - 2  # both ends of the window may start a partial cell
     needed = max(window.duration, 1) / max_inner_cells
     for size in _CELL_SIZES:
-        if size >= needed and size >= min(fastest, largest):
+        if size >= max(needed, smallest, min(fastest, largest)):
             return size
     return int(np.ceil(needed / largest)) * largest
 
 
-def _fill_row(grid: Grid, row: int, signal: Series, cell_of_sample: np.ndarray) -> None:
-    center = signal.values.mean()
-    centered = signal.values - center
+def _usual_spacing(signal: Series) -> float:
+    if signal.held_until is not None:  # changes are irregular, but happen at whole seconds or minutes
+        return clock_resolution([signal])
+    return float(np.median(np.diff(signal.times)))
+
+
+def _fill_row(
+    grid: Grid, row: int, times: np.ndarray, values: np.ndarray, weights: np.ndarray, first_cell: int
+) -> None:
+    cell_of_sample = times // grid.cell_size - first_cell
+    total = weights.sum()
+    center = (values * weights).sum() / total
+    centered = values - center
     grid.centers[row] = center
-    grid.counts[row] = np.bincount(cell_of_sample, minlength=grid.cells)
-    grid.sums[row] = np.bincount(cell_of_sample, weights=centered, minlength=grid.cells)
+    grid.counts[row] = np.bincount(cell_of_sample, weights=weights, minlength=grid.cells)
+    grid.sums[row] = np.bincount(cell_of_sample, weights=centered * weights, minlength=grid.cells)
 
     first_samples = np.flatnonzero(np.diff(cell_of_sample, prepend=-1))
     filled_cells = cell_of_sample[first_samples]
-    grid.lows[row, filled_cells] = np.minimum.reduceat(signal.values, first_samples)
-    grid.highs[row, filled_cells] = np.maximum.reduceat(signal.values, first_samples)
+    grid.lows[row, filled_cells] = np.minimum.reduceat(values, first_samples)
+    grid.highs[row, filled_cells] = np.maximum.reduceat(values, first_samples)
 
-    variance = float((centered * centered).sum())
-    if variance > _CONSTANT_TOLERANCE * max(1.0, center**2) * len(signal):
+    variance = float((centered * centered * weights).sum())
+    if variance > _CONSTANT_TOLERANCE * max(1.0, center**2) * total:
         grid.weights[row] = 1 / variance
 
 
-def rank_cuts(grid: Grid, max_segments: int) -> list[Cut]:
-    """Greedy cuts, most valuable first. Any prefix is a valid, coarser segmentation."""
+def rank_cuts(grid: Grid, max_segments: int, min_row_gain: float = 0) -> list[Cut]:
+    """Greedy cuts, most valuable first. Any prefix is a valid, coarser segmentation.
+
+    Cuts end when a row would explain less than ``min_row_gain`` of the variation per signal.
+    """
+    min_gain = max(_MIN_GAIN, min_row_gain * np.count_nonzero(grid.weights))
     finder = _CutFinder(grid)
     candidates = [finder.best_cut(0, grid.cells)]
     cuts: list[Cut] = []
     segments = 1
-    while candidates and segments < max_segments and candidates[0].gain > _MIN_GAIN:
+    while candidates and segments < max_segments and candidates[0].gain > min_gain:
         chosen = heapq.heappop(candidates)
         cuts.append(chosen.cut)
         segments += len(chosen.cut)

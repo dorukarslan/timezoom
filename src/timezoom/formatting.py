@@ -9,7 +9,7 @@ from datetime import date, datetime, tzinfo
 
 import numpy as np
 
-from .series import Holes, Series
+from .series import Series
 from .timestamps import MICROSECOND, MILLISECOND, MINUTE, SECOND, Window, from_ns
 
 TimeFormatter = Callable[[int], str]
@@ -17,7 +17,6 @@ TimeFormatter = Callable[[int], str]
 _SIGNIFICANT_DIGITS = 3
 _LARGEST_EXACT_INTEGER = 1e15
 _DURATION_UNITS = (("d", 86400), ("h", 3600), ("m", 60), ("s", 1))
-_GAPS_LISTED = 3
 
 
 _CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
@@ -71,35 +70,16 @@ def format_duration(ns: float) -> str:
     return "".join(parts[:2])
 
 
+def format_moment(ns: int, tz: tzinfo) -> str:
+    """Date and clock time, as precise as needed."""
+    moment = from_ns(ns, tz)
+    return f"{moment:%Y-%m-%d} {format_clock(moment, math.gcd(SECOND, ns))}"
+
+
 def format_window(window: Window, tz: tzinfo) -> str:
     moments = [from_ns(ns, tz) for ns in window]
     start, end = (f"{moment:%Y-%m-%d} {format_clock(moment, SECOND)}" for moment in moments)
     return f"{start} to {end} ({tz}, {format_duration(window.duration)})"
-
-
-def format_holes(holes: Holes, format_time: TimeFormatter) -> list[str]:
-    facts = []
-    if holes.before:
-        facts.append(
-            f"no data before {format_time(holes.before.end)} ({format_duration(holes.before.duration)})"
-        )
-    if holes.gaps:
-        facts.append(_format_gaps(holes.gaps, format_time))
-    if holes.after:
-        facts.append(
-            f"no data after {format_time(holes.after.start)} ({format_duration(holes.after.duration)})"
-        )
-    return facts
-
-
-def _format_gaps(gaps: Sequence[Window], format_time: TimeFormatter) -> str:
-    longest = sorted(gaps, key=lambda gap: -gap.duration)[:_GAPS_LISTED]
-    listed = [
-        f"{format_time(gap.start)}-{format_time(gap.end)} ({format_duration(gap.duration)})"
-        for gap in sorted(longest)
-    ]
-    qualifier = ", longest" if len(gaps) > _GAPS_LISTED else ""
-    return f"{len(gaps)} data gap(s){qualifier}: {', '.join(listed)}"
 
 
 def clock_resolution(signals: Iterable[Series]) -> int:
