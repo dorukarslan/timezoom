@@ -27,7 +27,9 @@ def main() -> None:
             asyncio.run(serve(lens, __version__))
         else:
             print(lens.zoom(*args.zoom) if args.zoom else lens.overview())
-    except (ValueError, OSError, ImportError) as error:
+    except ImportError as error:
+        parser.error(f'{error}. Install what the command line needs: pip install "timezoom[mcp]"')
+    except (ValueError, OSError) as error:
         parser.error(str(error))
 
 

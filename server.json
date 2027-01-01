@@ -1,0 +1,44 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.dorukarslan/timezoom",
+  "title": "TimeZoom",
+  "description": "Explore a CSV or Parquet time series: overview, zoom to raw samples, find, compare",
+  "repository": {
+    "url": "https://github.com/dorukarslan/timezoom",
+    "source": "github"
+  },
+  "version": "0.1.6",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "timezoom",
+      "version": "0.1.6",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--with",
+          "value": "timezoom[mcp]",
+          "description": "The packages that the MCP server needs"
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "positional",
+          "valueHint": "file",
+          "description": "CSV or Parquet file with the times in the first column and one column per signal",
+          "format": "filepath",
+          "isRequired": true
+        },
+        {
+          "type": "named",
+          "name": "--mcp",
+          "description": "Serve the file over MCP"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
