@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from datetime import datetime, timezone, tzinfo
@@ -13,7 +14,7 @@ from .budget import TokenBudget, TokenCounter, estimate_tokens
 from .errors import LensError, NoDataError
 from .formatting import clean_text, format_window
 from .lens import DEFAULT_BUDGET, EXTREME, Lens, resolve_time_zone
-from .loading import split_columns
+from .loading import reject_unknown, split_columns
 from .names import match_name
 from .time_parsing import Edge, parse_calendar_time
 from .timestamps import Window, from_ns, to_ns
@@ -79,6 +80,10 @@ class LazyLens(Toolbox):
         self._precision = precision
         self._hold = hold if isinstance(hold, bool) else {hold} if isinstance(hold, str) else set(hold)
         self._min_row_gain = min_row_gain
+        if self._known is not None:
+            for option, names in (("units", self._units), ("precision", precision), ("hold", self._hold)):
+                if isinstance(names, (Mapping, set)):
+                    reject_unknown(option, names, self._known)
         self._max_samples = max_samples
         self._now = now
 
@@ -205,26 +210,28 @@ class LazyLens(Toolbox):
             raise LensError("the data could not be loaded because of an internal error") from error
 
     def _build(self, data: Any, names: list[str] | None, window: Window) -> Lens:
-        columns = split_columns(data)
+        columns = self._with_known_names(split_columns(data))
         samples = sum(len(values) for _, values in columns.values())
         if samples > self._max_samples:
             raise LensError(
                 f"this period has more than {self._max_samples:,} samples. Use a shorter one or fewer signals"
             )
         for name in names or ():  # so that the answer mentions signals without data
-            if match_name(name, columns) is None:
+            if name not in columns and (self._known is not None or match_name(name, columns) is None):
                 columns[name] = ([], [])
         try:
             return Lens(
                 columns,
-                units=_only(self._units, columns),
+                units=self._options_for(columns, self._units),
                 tz=self._tz,
                 budget=self._budget,
                 count_tokens=self._count_tokens,
-                precision=_only(self._precision, columns)
+                precision=self._options_for(columns, self._precision)
                 if isinstance(self._precision, Mapping)
                 else self._precision,
-                hold=self._hold if isinstance(self._hold, bool) else self._hold & columns.keys(),
+                hold=self._hold
+                if isinstance(self._hold, bool)
+                else self._options_for(columns, dict.fromkeys(self._hold)),
                 period=(from_ns(window.start, self._tz), from_ns(window.end, self._tz)),
                 min_row_gain=self._min_row_gain,
             )
@@ -233,6 +240,27 @@ class LazyLens(Toolbox):
             raise NoDataError(
                 f"No data was recorded: {label}, {', '.join(names or ['all signals'])}"
             ) from None
+
+    def _with_known_names(self, columns: dict[str, Any]) -> dict[str, Any]:
+        """Databases may return names in another case than the one they were asked for.
+
+        A column is renamed only if no other one could be meant, so that no signal gets the values of another.
+        """
+        if self._known is None:
+            return columns
+        meant = {name: match_name(name, self._known) for name in columns}
+        candidates = Counter(meant.values())
+        return {
+            known if known and known not in columns and candidates[known] == 1 else name: columns[name]
+            for name, known in meant.items()
+        }
+
+    def _options_for(self, columns: Iterable[str], options: Mapping[str, Any]) -> dict[str, Any]:
+        """The options of the loaded signals. The case may differ only if the names are not known for sure."""
+        if self._known is not None:
+            return {name: options[name] for name in columns if name in options}
+        matches = {name: match_name(name, options) for name in columns}
+        return {name: options[option] for name, option in matches.items() if option is not None}
 
     def _check_params(self, params: dict[str, Any]) -> dict[str, str]:
         if unknown := params.keys() - self._params.keys():
@@ -243,7 +271,7 @@ class LazyLens(Toolbox):
 
     def _resolve_names(self, signals: Iterable[str] | None) -> Any:
         """The names to load, or None for all. Unknown names are rejected if the names are known."""
-        requested = [signals] if isinstance(signals, str) else list(signals or ())
+        requested = [signals] if isinstance(signals, str) else [str(name) for name in signals or ()]
         if self._known is None or not requested:
             return list(dict.fromkeys(requested)) or self._known
         matches = {name: match_name(name, self._known) for name in requested}
@@ -270,7 +298,3 @@ class LazyLens(Toolbox):
         if window.end < window.start:
             raise LensError("end is before start")
         return window
-
-
-def _only(options: Mapping[str, Any], names: Iterable[str]) -> dict[str, Any]:
-    return {name: options[name] for name in names if name in options}

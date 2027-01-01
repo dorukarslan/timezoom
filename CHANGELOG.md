@@ -20,6 +20,8 @@ Added
 Changed
 
 - A date as the end of a window means the end of that day. Before, it meant midnight at its beginning
+- Answers no longer say `no data after the end` when the data ends within two sampling distances of the request, as a
+  complete day does
 
 ## 0.1.3 (2026-12-31)
 

@@ -93,6 +93,11 @@ class Series:
     # ------------------------------------------------------------ silence
 
     @property
+    def usual_spacing(self) -> float:
+        """Between two samples; 0 if unknown, or if the signal is held."""
+        return self.gap_threshold / _GAP_FACTOR if self.held_until is None else 0
+
+    @property
     def ends(self) -> np.ndarray:
         """When each value stops being known. For a regular signal, that is its own timestamp."""
         if self.held_until is None:

@@ -49,8 +49,14 @@ def test_extreme_of_a_signal_without_samples_is_an_error():
     with pytest.raises(LensError, match="has no samples"):
         lens.at("max empty")
     assert "empty|no data" in lens.at("start")
+    assert lens.at("max x", ["empty"]).endswith("empty|no data")
 
 
 def test_many_signals_stay_within_the_budget():
     lens = Lens({f"sensor{i}": (range(3), range(3)) for i in range(200)}, budget=300)
     assert "signals not shown; name them" in lens.at("end")
+
+
+@pytest.mark.parametrize("time", ["maximum speed", "max of speed", "Maximum of Speed"])
+def test_extremes_can_be_spelled_in_many_ways(day, time):
+    assert day.at(time) == day.at("max speed")

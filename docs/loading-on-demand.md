@@ -50,6 +50,9 @@ start|end|duration|peak
 - It is called once per tool call, and twice for two separate windows of `compare`. Nothing is cached.
 - It must be a normal function, not a coroutine.
 
+Pass `signals=` if you can. The model then sees the names, and a misspelled name in `hold`, `units` or `precision` is an
+error. Without it, such a mistake cannot be noticed.
+
 ## What the model may choose
 
 Everything in `params` is filled in by the model, as text. Treat it like user input: **check in `load` whether this user

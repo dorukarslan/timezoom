@@ -152,7 +152,7 @@ missing value such as `None` ends the last one: from then on the value is unknow
 ## Steps instead of times
 
 A DataFrame that pandas numbers 0, 1, 2, ... has steps instead of times, for example a training run. For other whole
-numbers pass `axis="step"`:
+numbers pass `axis="step"`. If a column seems to hold times, `Lens` asks for a `DatetimeIndex` instead of counting rows:
 
 ```python
 steps = range(0, 5000, 100)

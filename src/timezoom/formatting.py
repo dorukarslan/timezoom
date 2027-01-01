@@ -129,12 +129,12 @@ def standalone_clock(signals: Sequence[Series], tz: tzinfo) -> TimeFormatter:
     """Formats isolated times, with the date only if the samples span several days."""
     resolution = clock_resolution(signals)
     filled = [signal for signal in signals if len(signal)]
-    first_day = from_ns(min(signal.times[0] for signal in filled), tz).date()
-    last_day = from_ns(max(signal.times[-1] for signal in filled), tz).date()
+    edges = [signal.times[position] for signal in filled for position in (0, -1)]
+    days = {from_ns(edge, tz).date() for edge in edges}
 
     def format_time(ns: int) -> str:
         moment = from_ns(ns, tz)
         text = format_clock(moment, resolution)
-        return text if first_day == last_day else f"{moment:%Y-%m-%d} {text}"
+        return text if len(days) == 1 else f"{moment:%Y-%m-%d} {text}"
 
     return format_time

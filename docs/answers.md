@@ -41,7 +41,8 @@ start|motor_temp|ignition
 From top to bottom:
 
 1. **Window**: start, end, time zone, duration and number of samples. If a request reached beyond the recording, it
-   adds `no data before the start` or `no data after the end`.
+   adds `no data before the start` or `no data after the end`. Up to two sampling distances are not worth a mention: a
+   complete day of minutes ends at 23:59.
 2. **Gaps** shared by all signals. A gap that affects one signal is listed with that signal.
 3. **Statistics** per signal, from all raw samples. `@` gives the time of an extreme value.
 4. **Timeline**: a row lasts until the next row starts. The date is written only when it changes. In the hour that

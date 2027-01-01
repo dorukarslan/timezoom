@@ -29,7 +29,8 @@ from .views.window import render_window
 DEFAULT_BUDGET = 1500
 
 _NAMES_IN_ERROR = 40
-EXTREME = re.compile(r"^\s*(?P<kind>min|max)\s+(?P<signal>.*\S)\s*$", re.IGNORECASE)
+EXTREME = re.compile(r"^\s*(?P<kind>min|max)(?:imum)?\s+(?:of\s+)?(?P<signal>.*\S)\s*$", re.IGNORECASE)
+_TOLERATED_SPACINGS = 2  # a complete day ends with a sample shortly before midnight
 
 
 class Lens(Toolbox):
@@ -212,7 +213,7 @@ class Lens(Toolbox):
         matches = {name: match_name(name, self._signals) for name in requested}
         if unknown := [name for name, match in matches.items() if match is None]:
             raise LensError(f"unknown signal(s) {', '.join(unknown)}. Available: {self._available_names()}")
-        return [self._signals[name] for name in dict.fromkeys(filter(None, matches.values()))]
+        return [self._signals[name] for name in dict.fromkeys(matches.values()) if name is not None]
 
     def _available_names(self) -> str:
         names = list(self._signals)
@@ -242,11 +243,30 @@ class Lens(Toolbox):
             raise LensError(f"window is outside the data ({self._axis.format_window(extent)})")
         window = Window(max(requested.start, extent.start), min(requested.end, extent.end))
         label = self._axis.format_window(window)
-        if requested.start < extent.start:
+        if extent.start - requested.start > self._tolerance_at(extent.start):
             label += ", no data before the start"
-        if requested.end > extent.end:
+        if requested.end - extent.end > self._tolerance_at(extent.end):
             label += ", no data after the end"
         return window, label
+
+    def _tolerance_at(self, edge: int) -> float:
+        """How long a silence beyond this edge of the data is normal, judged by the fastest signal there.
+
+        Signals without a usual spacing, such as held ones, say nothing about it.
+        """
+        tolerances = [
+            (signal.usual_spacing * _TOLERATED_SPACINGS, signal)
+            for signal in self._signals.values()
+            if len(signal) and signal.usual_spacing
+        ]
+        return min(
+            (
+                tolerance
+                for tolerance, signal in tolerances
+                if min(abs(edge - int(signal.times[0])), abs(edge - int(signal.times[-1]))) <= tolerance
+            ),
+            default=0,
+        )
 
 
 def _resolve_axis(kind: str | None, data: Any, tz: str | tzinfo) -> Axis:

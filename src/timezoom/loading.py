@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import date
 from typing import Any
 
 import numpy as np
@@ -10,7 +11,9 @@ import numpy as np
 from .axis import Axis, StepAxis
 from .formatting import clean_text
 from .series import SWITCH_LABELS, Series
+from .timestamps import parse_iso
 
+_TIME_COLUMNS = {"time", "timestamp", "datetime", "date"}
 _UNNAMED = "value"  # for a pandas Series without a name
 _MISSING_TEXTS = {"", "nan", "null"}  # how CSV and JSON exports write a missing value
 _MAX_NUMERIC_STATES = 20  # "1", "2", "3" may name gears; more distinct numbers are measurements
@@ -57,7 +60,30 @@ def load_signal(
 def counts_steps(data: Any) -> bool:
     """Whether the data is numbered 0, 1, 2, ... by pandas, and so has no times at all."""
     samples = list(data.values()) if isinstance(data, Mapping) else [data]
-    return any(type(getattr(item, "index", None)).__name__ == "RangeIndex" for item in samples)
+    if not any(type(getattr(item, "index", None)).__name__ == "RangeIndex" for item in samples):
+        return False
+    for name in getattr(data, "columns", ()):
+        if str(name).lower() in _TIME_COLUMNS or _holds_times(data[name].to_numpy()):
+            raise TypeError(
+                f"DataFrame needs a DatetimeIndex, but column '{name}' seems to hold the times. Use "
+                f"df.index = pd.to_datetime(df.pop('{name}')), with unit='s' for epoch seconds, "
+                "or axis='step' to count rows"
+            )
+    return True
+
+
+def _holds_times(values: np.ndarray) -> bool:
+    if values.dtype.kind != "O" and values.dtype.kind not in "MUT":
+        return False
+    if values.dtype.kind == "M":
+        return True
+    first = next((item for item in values.tolist() if not _is_missing(item)), None)
+    if not isinstance(first, str):
+        return isinstance(first, date)  # includes datetime
+    try:
+        return len(first) >= len("2026-01-01") and bool(parse_iso(first))
+    except ValueError:
+        return False
 
 
 def split_columns(data: Any, any_index: bool = False) -> dict[str, tuple[Any, Any]]:

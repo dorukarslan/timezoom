@@ -46,3 +46,24 @@ def test_logged_steps_need_the_axis():
 def test_steps_with_held_values():
     lens = Lens({"lr": ([0, 100], [0.1, 0.01])}, axis="step", hold=True, period=(0, 200))
     assert "mean 0.055" in lens.overview() and "0|100|100 steps|0.1" in lens.find("lr", ">", 0.05)
+
+
+@pytest.mark.parametrize(
+    "times",
+    [
+        ["2026-01-01T00:00:00Z", "2026-01-01T00:00:01Z"],
+        ["2026-01-01 00:00", None],
+        pd.to_datetime(["2026-01-01", "2026-01-02"]),
+        pd.to_datetime(["2026-01-01", "2026-01-02"], utc=True),
+    ],
+)
+def test_forgotten_time_index_is_an_error(times):
+    with pytest.raises(TypeError, match="DatetimeIndex, but column 'when'"):
+        Lens(pd.DataFrame({"x": [1, 2], "when": times}))
+
+
+def test_epoch_column_is_recognised_by_its_name():
+    data = pd.DataFrame({"Timestamp": [1767225600, 1767225601], "x": [1, 2]})
+    with pytest.raises(TypeError, match="unit='s'"):
+        Lens(data)
+    assert "step 0 to 1" in Lens(data, axis="step").overview()
