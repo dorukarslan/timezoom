@@ -1,12 +1,15 @@
 """The command line, including the MCP server it starts."""
 
 import asyncio
+import json
 import sys
+from pathlib import Path
 
 import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from timezoom import __version__
 from timezoom.cli import main
 
 
@@ -44,3 +47,20 @@ def test_missing_file_is_a_usage_error(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         main()
     assert "no-such-file.csv" in capsys.readouterr().err
+
+
+def test_missing_packages_are_explained(monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "pandas", None)
+    monkeypatch.setattr(sys, "argv", ["timezoom", "d.csv"])
+    with pytest.raises(SystemExit):
+        main()
+    assert 'pip install "timezoom[mcp]"' in capsys.readouterr().err
+
+
+def test_registry_entry_matches_the_package():
+    root = Path(__file__).parents[1]
+    entry = json.loads((root / "server.json").read_text(encoding="utf-8"))
+    assert entry["version"] == entry["packages"][0]["version"] == __version__
+    assert len(entry["description"]) <= 100
+    # The registry looks for this line in the README on PyPI.
+    assert f"<!-- mcp-name: {entry['name']} -->" in (root / "README.md").read_text(encoding="utf-8")

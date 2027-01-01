@@ -1,3 +1,5 @@
+<!-- mcp-name: io.github.dorukarslan/timezoom -->
+
 <h1 align="center">TimeZoom</h1>
 
 <p align="center">
@@ -450,8 +452,9 @@ ruff check . && ruff format --check . && mypy && pytest
 
 All paths are relative to `src/timezoom/`. To support another provider, add one function to `tools.py`.
 
-**Releasing** (maintainers): update `__version__` in `src/timezoom/__init__.py` and `CHANGELOG.md`, merge, then publish
-a GitHub release with the tag `vX.Y.Z`. The release workflow tests, builds and uploads it to PyPI.
+**Releasing** (maintainers): update `__version__` in `src/timezoom/__init__.py`, both versions in `server.json` and
+`CHANGELOG.md`, merge, then publish a GitHub release with the tag `vX.Y.Z`. The release workflow tests, builds and uploads
+it to PyPI and lists it in the [MCP registry](https://registry.modelcontextprotocol.io).
 
 ## License
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.6 (2027-01-01)
+
+Added
+
+- `server.json`, which lists the MCP server in the [MCP registry](https://registry.modelcontextprotocol.io)
+
+Fixed
+
+- Without pandas or the MCP package, the command line says how to install them
+- The demo notebook showed an error when the upload was cancelled
+
 ## 0.1.5 (2027-01-01)
 
 Fixed
