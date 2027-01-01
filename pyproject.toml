@@ -52,11 +52,12 @@ pattern = '\]\(((?!http|#)[^)]+)\)'
 replacement = '](https://github.com/dorukarslan/timezoom/blob/main/\1)'
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "examples"]
+pythonpath = ["src", "examples", "benchmarks"]
 testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 110
+extend-exclude = ["*.ipynb"]  # Colab needs the form fields on one line
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RET", "N"]

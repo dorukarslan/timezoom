@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.5 (2027-01-01)
+
+Fixed
+
+- The tools of a `Lens` say which period the data covers. A small model that was asked about a time of day made up a date,
+  and gave up when the tool answered that it was outside the data
+- The errors for times outside the data ask the model to call the tool again
+
+Added
+
+- A benchmark of how well models answer questions with TimeZoom, CSV and a summary table: `benchmarks/accuracy.py`
+- A notebook to try TimeZoom in the browser: `examples/demo.ipynb`
+
 ## 0.1.4 (2027-01-01)
 
 Added

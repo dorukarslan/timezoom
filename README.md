@@ -10,6 +10,7 @@
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-257de0">
   <img alt="Only needs numpy" src="https://img.shields.io/badge/dependencies-numpy-257de0">
   <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-d9570f">
+  <a href="https://colab.research.google.com/github/dorukarslan/timezoom/blob/main/examples/demo.ipynb"><img alt="Open in Colab" src="https://colab.research.google.com/assets/colab-badge.svg"></a>
 </p>
 
 <p align="center">
@@ -18,6 +19,7 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#use-it-in-your-app">In your app</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#when-not-to-use-it">When not to use it</a> ·
   <a href="docs/README.md">Documentation</a>
 </p>
 
@@ -44,7 +46,16 @@ over all hurt.
 `timezoom` treats a recording like a map. The model starts zoomed out, sees where something happens, and spends
 tokens only there.
 
+**Does it help?** On 48 questions about synthetic recordings, `gpt-4o-mini` answered 46 correctly with TimeZoom and 23 with
+CSV. The newer Claude Haiku 5.5 answered 48 and 38. TimeZoom needed a seventh and a third of the tokens. [How this was measured, and its limits](#do-models-answer-better)
+
+<img width="100%" alt="A conversation about an 8-hour recording. Asked when the pack voltage was lowest, the model calls ts_overview and answers 303.7 V at 12:43:21. It then looks up the other signals at that moment with ts_at, and finds with ts_find that the voltage stayed below 320 V for 3 seconds." src="docs/images/demo.gif">
+
+<p align="center"><i>A real conversation with <code>gpt-4o-mini</code> about the example recording. The long first tool result is shortened in the picture, and waiting times are not real.</i></p>
+
 ## Quick start
+
+[Try it in your browser](https://colab.research.google.com/github/dorukarslan/timezoom/blob/main/examples/demo.ipynb), without an API key and also with your own CSV. Or install it:
 
 ```bash
 pip install timezoom                # the library, needs only numpy
@@ -304,7 +315,36 @@ lens = Lens(df, budget=2000, count_tokens=lambda text: len(encoding.encode(text)
 
 ## Benchmarks
 
-How much of the signal survives in a 1,000-token timeline?
+### Do models answer better?
+
+48 questions about synthetic recordings, each asked with every format and two small models:
+
+| | CSV | Summary table | TimeZoom |
+|---|---|---|---|
+| **`gpt-4o-mini`: correct answers** | 23 of 48 (34-62%) | 23 of 48 (34-62%) | **46 of 48 (86-99%)** |
+| 10-minute recordings | 14 of 24 | 12 of 24 | **22 of 24** |
+| 8-hour recordings | 9 of 24 | 11 of 24 | **24 of 24** |
+| Tokens per question | 18,272 | 5,144 | **2,664** |
+| **Claude Haiku 5.5: correct answers** | 38 of 48 (66-88%) | 44 of 48 (80-97%) | **48 of 48 (93-100%)** |
+| 10-minute recordings | **24 of 24** | 21 of 24 | **24 of 24** |
+| 8-hour recordings | 14 of 24 | 23 of 24 | **24 of 24** |
+| Tokens per question | 19,243 | 6,035 | 5,948 |
+
+The newer model gets much more out of a good summary table: TimeZoom is only four answers ahead there, at the same number of
+tokens, which can be chance. And if the whole recording fits into the prompt, CSV is just as accurate, but costs three times
+the tokens.
+
+- **Questions:** maximum, its time, the mean of a window, the number and the longest of events, the value at a time, a state
+  at the maximum, and whether something ever happened. All have one answer, which pandas computes from the samples.
+  Small deviations count as correct, such as 2% for a mean.
+- **CSV:** complete for 10 minutes. 8 hours do not fit into 20,000 tokens, so the model gets evenly spaced rows and is told
+  so. **Summary table:** statistics of the recording and of equally long parts, in up to 5,000 tokens.
+- **Limits:** two small models, one run each, synthetic data. Percentages are 95% intervals. Tokens include every tool call.
+  Models that run their own code on the data are not compared.
+- A first run with `gpt-4o-mini` and other recordings (39 of 48) showed that the model made up dates. Version 0.1.5 fixes
+  that, and the table shows runs with new recordings. [All answers](benchmarks/results) of all runs are in this repository.
+
+### How much of the signal survives in a 1,000-token timeline?
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/loss-dark.svg">
@@ -315,13 +355,12 @@ The advantage is large when activity comes in bursts and small when a signal cha
 
 - **What is measured:** the distance between the timeline's means and the raw samples, relative to each signal's
   standard deviation. Both use the same renderer and budget, averaged over 5 seeds. All data is synthetic.
-- **What is not:** how accurately a model *answers questions* from each format. That benchmark is next on the
-  roadmap.
 
 ```bash
 pip install -e ".[dev]"
 python benchmarks/run.py        # the numbers
 python benchmarks/figures.py    # the pictures
+python benchmarks/accuracy.py --report    # the saved answers; --help explains how to ask a model
 ```
 
 ## What you can rely on
@@ -361,19 +400,25 @@ seconds.
 `axis="step"` for [training runs](docs/loading-data.md#steps-instead-of-times), `precision` against
 [float noise](docs/loading-data.md#rounding).
 
-## Limits
+## When not to use it
 
-- **Events need aggregation first.** Orders, payments or clicks are not measurements. Resample them to counts and
-  sums, as shown in [Loading data](docs/loading-data.md#events-aggregate-them-first).
+| If... | ...use this instead |
+|---|---|
+| You have a few dozen rows | Put them in the prompt. Tools only add calls |
+| You always ask the same question | Compute the answer with pandas or SQL, without a model |
+| You need arbitrary analysis, and may run code | Let the model write code in a sandbox. TimeZoom is for predictable cost without code execution |
+| You want forecasts or automatic diagnoses | A forecasting library. TimeZoom only shows the data; the model does the reasoning |
+| Your data are events such as orders or clicks | Resample them to counts and sums [first](docs/loading-data.md#events-aggregate-them-first), or query them with SQL |
+
+Also good to know:
+
 - The data of one answer must fit in memory. [`LazyLens`](docs/loading-on-demand.md) queries it when the model asks.
 - `compare` reports shifts in baseline standard deviations. That ranks signals; it is not a significance test.
-- There is no forecasting and no automatic diagnosis. The model does the reasoning.
-- If you need arbitrary analysis, let the model write code in a sandbox. `timezoom` is for cases where you want
-  predictable cost and no code execution.
 
 ## Roadmap
 
-- [ ] Accuracy benchmark: do models answer better with timezoom than with CSV, JSON, TOON or fixed buckets?
+- [x] Accuracy benchmark with two small models
+- [ ] Accuracy benchmark with larger models and real recordings
 - [ ] Direct sources for TimescaleDB, InfluxDB and Prometheus
 - [ ] Search for moments that resemble a given window
 - [ ] Check the numbers in a model's answer against the raw data

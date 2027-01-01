@@ -40,11 +40,13 @@ _SIGNALS: JsonObject = {
 }
 
 
-def describe_tools(examples: str, duration_unit: str) -> tuple[ToolSpec, ...]:
+def describe_tools(examples: str, duration_unit: str, period: str | None = None) -> tuple[ToolSpec, ...]:
     """The tools, in the words of one kind of axis.
 
-    ``examples`` lists the time expressions that a model may write.
+    ``examples`` lists the time expressions that a model may write. ``period`` is what the data covers: a
+    model that is asked about "14:30" and does not know the date makes one up.
     """
+    covered = f" The data covers {period}." if period else ""
 
     def moment(meaning: str) -> JsonObject:
         return {"type": "string", "description": f"{meaning}. {examples[0].upper()}{examples[1:]}."}
@@ -64,7 +66,7 @@ def describe_tools(examples: str, duration_unit: str) -> tuple[ToolSpec, ...]:
             method="zoom",
             description=(
                 "Look closer at a window. Narrower windows and fewer signals reveal more detail; "
-                "small windows return every raw sample exactly."
+                f"small windows return every raw sample exactly.{covered}"
             ),
             properties={"start": moment("Window start"), "end": moment("Window end"), "signals": _SIGNALS},
             required=("start", "end"),
@@ -75,7 +77,7 @@ def describe_tools(examples: str, duration_unit: str) -> tuple[ToolSpec, ...]:
             description=(
                 "List every interval where a signal meets a condition, checked against all raw samples. "
                 "Use this for 'when', 'how often' and 'how long' questions instead of reading tables. "
-                "Missing data is not a value to search for: overviews and zooms list data gaps."
+                f"Missing data is not a value to search for: overviews and zooms list data gaps.{covered}"
             ),
             properties={
                 "signal": {"type": "string", "description": "Signal name."},
@@ -96,6 +98,7 @@ def describe_tools(examples: str, duration_unit: str) -> tuple[ToolSpec, ...]:
             description=(
                 "The value of every signal at one moment. Use this for 'what was X when Y was highest?' "
                 "questions: time 'max Y' finds that moment itself, so do not read it from a timeline."
+                f"{covered}"
             ),
             properties={
                 "time": {"type": "string", "description": f"'max <signal>', 'min <signal>', or: {examples}."},
@@ -108,7 +111,7 @@ def describe_tools(examples: str, duration_unit: str) -> tuple[ToolSpec, ...]:
             method="compare",
             description=(
                 "Compare a window with a baseline window and rank signals by how much they shifted. "
-                "Use this for 'is this normal?' questions."
+                f"Use this for 'is this normal?' questions.{covered}"
             ),
             properties={
                 "start": moment("Window start"),
