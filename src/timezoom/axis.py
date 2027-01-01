@@ -71,7 +71,7 @@ class TimeAxis(Axis):
     unit = "seconds"
     short_unit = "s"
     word = "time"
-    examples = "ISO-8601, a date, 'start+30m', 'end-2h', or HH:MM if the data covers a single day"
+    examples = "ISO-8601, a date, 'start+30m', 'end-2h', or HH:MM[:SS] if the data covers a single day"
 
     def __init__(self, tz: tzinfo):
         self.tz = tz

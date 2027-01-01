@@ -72,7 +72,7 @@ class Lens(Toolbox):
 
     @property
     def tool_specs(self) -> tuple[ToolSpec, ...]:
-        return describe_tools(self._axis.examples, self._axis.unit)
+        return describe_tools(self._axis.examples, self._axis.unit, self._axis.format_window(self._extent))
 
     def overview(self, signals: Iterable[str] | None = None, *, budget: int | None = None) -> str:
         """Exact statistics per signal plus a timeline of the full range."""
@@ -227,8 +227,12 @@ class Lens(Toolbox):
             return _find_extreme(signal, match["kind"].lower())
         moment = self._axis.parse(time, self._extent)
         if not self._extent.start <= moment <= self._extent.end:
-            raise LensError(f"this moment is outside the data ({self._axis.format_window(self._extent)})")
+            raise LensError(f"this moment is outside the data. {self._advice()}")
         return moment, ""
+
+    def _advice(self) -> str:
+        period = self._axis.format_window(self._extent)
+        return f"The data covers {period}. Call the tool again with a {self._axis.word} in this period"
 
     def _window(self, start: Position | None, end: Position | None) -> tuple[Window, str]:
         """Resolve time expressions and clip them to the data. Also return a label that says so."""
@@ -240,7 +244,7 @@ class Lens(Toolbox):
         if requested.end < requested.start:
             raise LensError("end is before start")
         if requested.end < extent.start or requested.start > extent.end:
-            raise LensError(f"window is outside the data ({self._axis.format_window(extent)})")
+            raise LensError(f"this window is outside the data. {self._advice()}")
         window = Window(max(requested.start, extent.start), min(requested.end, extent.end))
         label = self._axis.format_window(window)
         if extent.start - requested.start > self._tolerance_at(extent.start):

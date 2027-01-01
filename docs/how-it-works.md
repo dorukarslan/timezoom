@@ -102,5 +102,5 @@ Means and percentiles are rounded for display.
   first, name them in the call, or raise the budget.
 - **Events.** Aggregate them first, see [Loading data](loading-data.md#events-aggregate-them-first).
 
-The [benchmarks](../README.md#benchmarks) measure how much of a signal survives. They do not measure how well a
-model answers questions; that has not been tested yet.
+The [benchmarks](../README.md#benchmarks) measure how much of a signal survives, and how well two small models answer
+questions about synthetic recordings. Larger models and real recordings have not been compared yet.

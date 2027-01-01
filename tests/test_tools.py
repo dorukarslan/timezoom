@@ -100,3 +100,19 @@ def test_names_that_differ_only_in_case_are_not_mixed_up():
     lens = Lens({"T": (range(3), [1, 1, 1]), "t": (range(3), [2, 2, 2]), "gear": (range(3), ["P", "p", "D"])})
     assert "constant 1" in lens.overview(["T"]) and "constant 2" in lens.overview(["t"])
     assert "1 interval(s)" in lens.find("gear", "==", "p") and "1 interval(s)" in lens.find("gear", "==", "d")
+
+
+def test_tools_say_which_period_the_data_covers(day):
+    period = "The data covers 2026-03-02 08:00:00 to 2026-03-02 15:59:59 (UTC, 7h59m)."
+    for tool in day.tool_specs:
+        assert (period in tool.description) == (tool.name != "ts_overview")
+
+
+@pytest.mark.parametrize(
+    "name, arguments",
+    [("ts_at", {"time": "2023-10-05T10:31"}), ("ts_zoom", {"start": "2023-10-05", "end": "2023-10-05"})],
+)
+def test_made_up_date_is_answered_with_the_real_one(day, name, arguments):
+    text = day.call(name, arguments)
+    assert text.startswith("Error") and "The data covers 2026-03-02 08:00:00" in text
+    assert "Call the tool again with a time in this period" in text
