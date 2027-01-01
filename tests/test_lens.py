@@ -52,7 +52,7 @@ def test_bad_input_is_rejected():
     with pytest.raises(ValueError, match="epoch seconds"):
         Lens({"x": ([1767225600000, 1767225601000], [1, 2])})
     with pytest.raises(TypeError, match="DatetimeIndex"):
-        Lens(pd.DataFrame({"x": [1, 2]}))
+        Lens(pd.DataFrame({"x": [1, 2]}, index=["a", "b"]))
     with pytest.raises(ValueError, match="no data"):
         Lens({"x": ([], [])})
     with pytest.raises(ValueError, match="equally long"):

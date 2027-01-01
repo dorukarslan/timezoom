@@ -43,6 +43,43 @@ encoding = tiktoken.get_encoding("o200k_base")
 lens = Lens(df, count_tokens=lambda text: len(encoding.encode(text)))
 ```
 
+## Stopping early
+
+By default the timeline uses the whole budget. `Lens(data, min_row_gain=0.001)` stops once a further row would explain
+less than 0.1% of the variation. In the synthetic data of the benchmark, whole overviews then cost:
+
+| Data | Tokens | Error |
+|---|---|---|
+| Server load with bursts | 1,361 → 535 | 0.16 → 0.16 |
+| Random walk | 1,260 → 726 | 0.12 → 0.19 |
+| Steady sine | 1,292 → 1,109 | 0.14 → 0.16 |
+| Vehicle day, 6 signals | 1,365 → 1,365 | 0.17 → 0.17 |
+
+It is off by default, because its effect on the answers of a model has not been tested. Statistics, `find`, `at` and
+`compare` are never affected.
+
+## Many similar signals
+
+When at least 8 signals differ only in the numbers of their names, such as `host001` to `host200`, TimeZoom compares them.
+Those whose mean or standard deviation is far from the others are named first, and keep their statistics and timeline if
+not all fit:
+
+```python
+import numpy as np
+
+from timezoom import Lens
+
+noise = np.random.default_rng(0)
+hosts = {f"host{i:03d}": (range(600), noise.normal(95 if i == 173 else 30, 2, 600)) for i in range(200)}
+print(Lens(hosts).overview().splitlines()[1])
+```
+
+```text
+Unlike similar signals: host173 mean 95 (typical 30)
+```
+
+"Far" means more than 6 robust standard deviations from the median, and more than the usual fluctuation of these signals.
+
 ## What is exact and what is not
 
 | Exact, from all raw samples | Reduced |
@@ -59,8 +96,9 @@ Means and percentiles are rounded for display.
   timeline can miss when it started. Use `find` with a threshold, or add a signal such as a rolling standard
   deviation.
 - **Spending the budget on noise.** The timeline keeps adding rows while they explain anything at all, so small
-  fluctuations can use tokens that a shorter answer would save. Lower `budget` if you see this.
-- **Many signals, small budget.** The first signals are kept, not the most interesting ones. Put important signals
+  fluctuations can use tokens that a shorter answer would save. Set [`min_row_gain`](#stopping-early) or lower `budget`.
+- **Many signals, small budget.** Apart from [unusual ones among similar signals](#many-similar-signals), the first
+  signals are kept, not the most interesting ones. Put important signals
   first, name them in the call, or raise the budget.
 - **Events.** Aggregate them first, see [Loading data](loading-data.md#events-aggregate-them-first).
 

@@ -2,7 +2,8 @@
 
 from .budget import estimate_tokens
 from .errors import LensError
+from .lazy import LazyLens
 from .lens import Lens
 
-__all__ = ["Lens", "LensError", "estimate_tokens"]
-__version__ = "0.1.3"
+__all__ = ["LazyLens", "Lens", "LensError", "estimate_tokens"]
+__version__ = "0.1.4"

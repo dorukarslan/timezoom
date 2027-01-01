@@ -58,7 +58,7 @@ print([tool.name for tool in tools])
 ```
 
 ```text
-['ts_overview', 'ts_zoom', 'ts_find', 'ts_compare']
+['ts_overview', 'ts_zoom', 'ts_find', 'ts_at', 'ts_compare']
 ```
 
 If you run the tool loop yourself, `model.bind_tools(lens.tools("openai"))` works as well. Do not pass these

@@ -12,6 +12,7 @@ import numpy as np
 
 from .errors import LensError
 from .formatting import clean_text
+from .names import match_name
 from .series import SWITCH_LABELS, Series
 
 OPERATORS: dict[str, Callable[[Any, Any], Any]] = {
@@ -22,6 +23,7 @@ OPERATORS: dict[str, Callable[[Any, Any], Any]] = {
     "==": operator.eq,
     "!=": operator.ne,
 }
+_OPERATOR_SYNONYMS = {"=": "=="}
 _STATE_OPERATORS = ("==", "!=")
 _SWITCH_SYNONYMS = {"true": "on", "1": "on", "false": "off", "0": "off"}
 
@@ -35,6 +37,7 @@ class Condition:
 
     @classmethod
     def parse(cls, signal: Series, symbol: str, value: Any) -> Condition:
+        symbol = _OPERATOR_SYNONYMS.get(symbol, symbol)
         if symbol not in OPERATORS:
             raise LensError(f"unknown operator '{symbol}'. Use one of: {', '.join(OPERATORS)}")
         threshold = _state_code(signal, symbol, value) if signal.is_state else _number(signal, value)
@@ -61,7 +64,11 @@ class Intervals:
 
     @property
     def durations(self) -> np.ndarray:
-        return self.signal.times[self.last] - self.signal.times[self.first]
+        return self.end_times - self.signal.times[self.first]
+
+    @property
+    def end_times(self) -> np.ndarray:
+        return self.signal.ends[self.last]
 
     def select(self, chosen: np.ndarray) -> Intervals:
         """Keep some intervals, given as a mask or as positions."""
@@ -100,9 +107,10 @@ def _number(signal: Series, value: Any) -> float:
 def _state_code(signal: Series, symbol: str, value: Any) -> float:
     if symbol not in _STATE_OPERATORS:
         raise LensError(f"'{signal.name}' is a state signal; use == or !=")
-    label = clean_text(str(value))
+    text = clean_text(str(value))
     if signal.labels == SWITCH_LABELS:
-        label = _SWITCH_SYNONYMS.get(label.lower(), label)
-    if label not in signal.labels:
-        raise LensError(f"'{signal.name}' has no state '{label}'. States: {', '.join(signal.labels[:30])}")
+        text = _SWITCH_SYNONYMS.get(text.lower(), text)
+    label = match_name(text, signal.labels)
+    if label is None:
+        raise LensError(f"'{signal.name}' has no state '{text}'. States: {', '.join(signal.labels[:30])}")
     return float(signal.labels.index(label))

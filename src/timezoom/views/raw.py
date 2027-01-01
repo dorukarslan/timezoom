@@ -8,22 +8,15 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
-from datetime import tzinfo
 from typing import NamedTuple
 
 import numpy as np
 
-from ..formatting import (
-    RunningClock,
-    clock_resolution,
-    format_exact,
-    format_holes,
-    format_number,
-    join_row,
-    standalone_clock,
-)
+from ..axis import Axis
+from ..formatting import TimeFormatter, format_exact, format_number, join_row
 from ..series import Holes, Series, shared_holes
 from ..timestamps import SECOND, Window
+from .silence import describe_holes
 
 _ROWS_PER_ANCHOR = 10
 _MAX_IRREGULAR_SHARE = 0.2
@@ -34,29 +27,36 @@ class _Row(NamedTuple):
     cells: str
 
 
-def render_raw(heading: str, signals: Sequence[Series], window: Window, tz: tzinfo) -> str:
+def render_raw(heading: str, signals: Sequence[Series], window: Window, axis: Axis) -> str:
     rows = _collect_rows(signals)
-    clock = RunningClock(tz, clock_resolution(signals))
+    clock = axis.clock_for(signals)
     names = join_row(f"{signal.name}[{signal.unit}]" if signal.unit else signal.name for signal in signals)
     step = _regular_step(rows)
     if step:
-        note = f"@ = time of the next row; rows after it are {format_number(step / SECOND, 9)}s apart"
+        distance = f"{format_number(step / SECOND, 9)}{axis.short_unit}"
+        note = f"@ = {axis.word} of the next row; rows after it are {distance} apart"
         body = _evenly_spaced(rows, step, clock)
     else:
-        note = "+ = seconds after the last @ time"
-        names = join_row(["+s", names])
+        note = f"+ = {axis.unit} after the last @ {axis.word}"
+        names = join_row([f"+{axis.short_unit}", names])
         body = _with_offsets(rows, clock)
     if missing := sum(signal.missing for signal in signals):
         heading += f" and {missing} missing values"
-    silences = _describe_silences(signals, window, tz)
+    silences = _describe_silences(signals, window, axis)
+    if held := [signal for signal in signals if signal.held_until is not None]:
+        note += (
+            f"\nOnly changes are recorded for {', '.join(signal.name for signal in held)}: empty = unchanged"
+        )
+        if carried := [signal.name for signal in held if signal.is_carried]:
+            note += f". The first value of {', '.join(carried)} is from before this window"
     return "\n".join([f"{heading}, all shown exactly", *silences, note, names, *body])
 
 
-def _describe_silences(signals: Sequence[Series], window: Window, tz: tzinfo) -> list[str]:
+def _describe_silences(signals: Sequence[Series], window: Window, axis: Axis) -> list[str]:
     """Say which signals do not cover the whole window. Gaps in between show in the rows."""
 
     def describe(name: str, holes: Holes, sources: Sequence[Series]) -> list[str]:
-        facts = format_holes(holes._replace(gaps=[]), standalone_clock(sources, tz))
+        facts = describe_holes(holes._replace(gaps=[]), sources, axis)
         return [f"{name}: {'; '.join(facts)}"] if facts else []
 
     if shared := shared_holes(signals, window):
@@ -91,7 +91,7 @@ def _regular_step(rows: Sequence[_Row]) -> int:
     return typical if np.mean(steps != typical) <= _MAX_IRREGULAR_SHARE else 0
 
 
-def _evenly_spaced(rows: Sequence[_Row], step: int, clock: RunningClock) -> list[str]:
+def _evenly_spaced(rows: Sequence[_Row], step: int, clock: TimeFormatter) -> list[str]:
     lines: list[str] = []
     expected, since_anchor = None, 0
     for row in rows:
@@ -104,7 +104,7 @@ def _evenly_spaced(rows: Sequence[_Row], step: int, clock: RunningClock) -> list
     return lines
 
 
-def _with_offsets(rows: Sequence[_Row], clock: RunningClock) -> list[str]:
+def _with_offsets(rows: Sequence[_Row], clock: TimeFormatter) -> list[str]:
     lines: list[str] = []
     for first in range(0, len(rows), _ROWS_PER_ANCHOR):
         group = rows[first : first + _ROWS_PER_ANCHOR]

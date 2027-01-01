@@ -16,6 +16,7 @@ import pandas as pd
 import tiktoken
 
 from timezoom import Lens
+from timezoom.axis import TimeAxis
 from timezoom.loading import load_signals
 from timezoom.segmentation import build_grid, rank_cuts
 from timezoom.timestamps import Window
@@ -49,7 +50,7 @@ def scenarios(seed: int) -> Iterator[tuple[str, pd.DataFrame]]:
 
 
 def render(timeline: Timeline) -> str:
-    return timeline.render(len(timeline.cuts), timezone.utc)
+    return timeline.render(len(timeline.cuts), TimeAxis(timezone.utc))
 
 
 def timeline_tokens(timeline: Timeline) -> int:
@@ -59,7 +60,7 @@ def timeline_tokens(timeline: Timeline) -> int:
 
 def compare_timelines(data: pd.DataFrame, budget: int) -> tuple[Timeline, Timeline]:
     """The most detailed (fixed, adaptive) timelines that fit the same budget."""
-    signals = list(load_signals(data, {}, timezone.utc).values())
+    signals = list(load_signals(data, {}, TimeAxis(timezone.utc)).values())
     first = min(int(signal.times[0]) for signal in signals)
     last = max(int(signal.times[-1]) for signal in signals)
     grid = build_grid(signals, Window(first, last))

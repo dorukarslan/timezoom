@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import tzinfo
 
-from ..formatting import RunningClock, decimals_for, format_number, join_row
+from ..axis import Axis
+from ..formatting import decimals_for, format_number, join_row
 from ..segmentation import Cut, Grid, Segments, build_grid, rank_cuts
 from ..series import Series
 from ..timestamps import Window
@@ -29,20 +29,27 @@ class Timeline:
     cuts: Sequence[Cut]
 
     @classmethod
-    def plan(cls, signals: Sequence[Series], window: Window, max_rows: int) -> Timeline:
-        grid = build_grid(signals, window)
-        return cls(signals, grid, rank_cuts(grid, max_rows))
+    def plan(
+        cls,
+        signals: Sequence[Series],
+        window: Window,
+        max_rows: int,
+        smallest_cell: int = 0,
+        min_row_gain: float = 0,
+    ) -> Timeline:
+        grid = build_grid(signals, window, smallest_cell)
+        return cls(signals, grid, rank_cuts(grid, max_rows, min_row_gain))
 
     @property
     def varying_signals(self) -> list[Series]:
         return [signal for signal, weight in zip(self.signals, self.grid.weights) if weight > 0]
 
-    def render(self, cut_count: int, tz: tzinfo, hidden_signals: int = 0) -> str:
+    def render(self, cut_count: int, axis: Axis, hidden_signals: int = 0) -> str:
         """Apply the best ``cut_count`` cuts and write one row per segment."""
         boundaries = self.grid.boundaries(self.cuts[:cut_count])
         segments = self.grid.aggregate(boundaries)
         edges = self.grid.edges[boundaries]
-        clock = RunningClock(tz, self.grid.cell_size)
+        clock = axis.running_clock(self.grid.cell_size)
         columns = [
             _state_column(signal, segments.counts[i], edges)
             if signal.is_state

@@ -161,7 +161,7 @@ def flow(c):
         c,
         1200,
         400,
-        "Raw data stays in your process. The model calls four tools and receives short text answers.",
+        "Raw data stays in your process. The model calls five tools and receives short text answers.",
     )
     df = vehicle_day.make()
     s.rect(1, 40, 770, 350, None, "line", 16)
@@ -183,13 +183,14 @@ def flow(c):
         ("ts_overview", "What happened?"),
         ("ts_zoom", "Show me closer"),
         ("ts_find", "When, and how long?"),
+        ("ts_at", "What else, right then?"),
         ("ts_compare", "Is this normal?"),
     ]
     for i, (name, job) in enumerate(tools):
-        top = 72 + i * 76
-        s.rect(546, top, 205, 62, "panel", "line", 8)
-        s.text(562, top + 27, name, 15.5, weight=600, mono=True)
-        s.text(562, top + 48, job, 13.5, "soft")
+        top = 72 + i * 60
+        s.rect(546, top, 205, 50, "panel", "line", 8)
+        s.text(562, top + 21, name, 15, weight=600, mono=True)
+        s.text(562, top + 40, job, 13, "soft")
     s.arrow(988, 175, 784, 175, "hot", 2.5)
     s.text(886, 160, "tool call", 15, anchor="middle", weight=600)
     s.arrow(784, 255, 988, 255, "blue", 2.5)

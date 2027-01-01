@@ -41,7 +41,8 @@ start|motor_temp|ignition
 From top to bottom:
 
 1. **Window**: start, end, time zone, duration and number of samples. If a request reached beyond the recording, it
-   adds `no data before the start` or `no data after the end`.
+   adds `no data before the start` or `no data after the end`. Up to two sampling distances are not worth a mention: a
+   complete day of minutes ends at 23:59.
 2. **Gaps** shared by all signals. A gap that affects one signal is listed with that signal.
 3. **Statistics** per signal, from all raw samples. `@` gives the time of an extreme value.
 4. **Timeline**: a row lasts until the next row starts. The date is written only when it changes. In the hour that
@@ -123,6 +124,33 @@ recorded values.
 `start` and `end` are the first and last sample that meet the condition, so a single sample has a duration of
 `0ms`. `peak` is the highest value of the interval; for the other operators it is `low`, the lowest. If there are
 too many intervals for the budget, the longest are shown, and the total still counts all of them.
+
+## At
+
+```python
+print(lens.at("min pack_voltage"))
+print(lens.at("14:10", ["speed"]))
+```
+
+```text
+At 2026-03-02 12:43:21 (UTC), min of pack_voltage: 303.7V
+Each value is the last sample at or before this moment; @ gives its time if it is earlier
+signal|value
+speed [km/h]|49.5
+soc [%]|55.5
+motor_temp [°C]|47.5
+pack_voltage [V]|303.7
+current [A]|81.5
+ignition|on
+At 2026-03-02 14:10:00 (UTC)
+Each value is the last sample at or before this moment; @ gives its time if it is earlier
+signal|value
+speed [km/h]|no data (last 68.5 @14:06:39, next 73.7 @14:21:40)
+```
+
+`first of 2 samples` after an extreme means that the signal reached that value more than once. `@` after a value gives
+the time of its sample if there is none at the exact moment. `no data` means that the signal was silent, with the
+samples before and after.
 
 ## Compare
 

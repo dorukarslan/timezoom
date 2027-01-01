@@ -9,7 +9,8 @@ import pytest
 import vehicle_day
 from helpers import frame
 
-from timezoom import Lens
+from timezoom import Lens, estimate_tokens
+from timezoom.axis import TimeAxis
 from timezoom.loading import load_signals
 from timezoom.segmentation import build_grid, rank_cuts
 from timezoom.timestamps import Window
@@ -45,7 +46,7 @@ def test_short_burst_is_isolated():
 
 def test_more_cuts_never_describe_the_signal_worse():
     values = np.random.default_rng(5).normal(size=1000).cumsum()
-    (signal,) = load_signals(frame(values), {}, timezone.utc).values()
+    (signal,) = load_signals(frame(values), {}, TimeAxis(timezone.utc)).values()
     grid = build_grid([signal], Window(int(signal.times[0]), int(signal.times[-1])))
     cuts = rank_cuts(grid, max_segments=40)
 
@@ -61,3 +62,21 @@ def test_more_cuts_never_describe_the_signal_worse():
 def test_timeline_starts_with_the_window():
     lens = Lens(frame(np.random.default_rng(0).normal(size=20_000), start="2026-01-01 08:00:07"))
     assert "start|x\n2026-01-01 08:00:07|" in lens.overview()
+
+
+def test_rows_that_explain_little_can_be_left_out():
+    values = np.random.default_rng(0).normal(20, 1, 20_000)
+    values[5000:5400] += 50
+    full, short = Lens(frame(values)).overview(), Lens(frame(values), min_row_gain=0.001).overview()
+    assert estimate_tokens(short) < estimate_tokens(full) / 2
+    assert "|70" in short and short.split("Timeline")[0] == full.split("Timeline")[0]
+
+
+def test_unusual_signal_among_many_is_named():
+    rng = np.random.default_rng(0)
+    usual = {f"host{i:03d}": (range(600), rng.normal(30, 2, 600)) for i in range(200)}
+    assert "Unlike similar" not in Lens(usual).overview()
+    lens = Lens({**usual, "host173": (range(600), rng.normal(95, 2, 600))})
+    lines = lens.overview().splitlines()
+    assert lines[1].startswith("Unlike similar signals: host173 mean 9") and "typical 30)" in lines[1]
+    assert lines[2].startswith("- host173") and "start|host173" in lens.overview()

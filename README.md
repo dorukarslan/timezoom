@@ -23,7 +23,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
-  <img width="100%" alt="Animated walk-through. An overview of 8 hours reports a voltage minimum of 303.7 V at 12:43:21. Zooming to 30 minutes and then to 25 seconds shows four raw samples near 304 V. The three answers cost 3,026 tokens; the recording as CSV costs 976,517." src="docs/images/hero-light.svg">
+  <img width="100%" alt="Animated walk-through. An overview of 8 hours reports a voltage minimum of 303.7 V at 12:43:21. Zooming to 30 minutes and then to 25 seconds shows four raw samples near 304 V. The three answers cost 3,038 tokens; the recording as CSV costs 976,517." src="docs/images/hero-light.svg">
 </picture>
 
 <p align="center"><i>Four seconds of trouble in an eight-hour recording, found in three calls. The calls are scripted;
@@ -75,7 +75,7 @@ Plain text, dense enough to be cheap and explicit enough to be read correctly. T
   <img width="100%" alt="Annotated overview text. It states a 15-minute data gap, gives exact statistics with times, and shows a timeline whose rows become shorter while the motor overheats." src="docs/images/anatomy-light.svg">
 </picture>
 
-The other three tools answer the questions that usually come next.
+The other tools answer the questions that usually come next.
 
 **`zoom()`: show me closer.** Small windows return every raw sample exactly.
 
@@ -102,6 +102,16 @@ start|end|duration|peak
 Not recorded, so not checked: 1 data gap(s): 14:06:39-14:21:40 (15m1s)
 ```
 
+**`at()`: what else was happening?** `"min pack_voltage"` finds the moment itself, so the model cannot pick a wrong one.
+
+```text
+At 2026-03-02 12:43:21 (UTC), min of pack_voltage: 303.7V
+Each value is the last sample at or before this moment; @ gives its time if it is earlier
+signal|value
+speed [km/h]|49.5
+current [A]|81.5
+```
+
 **`compare()`: is this normal?** Signals are ranked by how far they moved from a baseline.
 
 ```text
@@ -115,7 +125,7 @@ pack_voltage [V]|386.55 [385.1..387.8]|378.26 [377.4..379.2]|-9.8 sd
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-dark.svg">
-  <img width="100%" alt="Architecture. Signals are loaded into a Lens inside your process. It offers four tools: ts_overview, ts_zoom, ts_find and ts_compare. Any LLM sends a tool call and receives a short text answer within the budget." src="docs/images/flow-light.svg">
+  <img width="100%" alt="Architecture. Signals are loaded into a Lens inside your process. It offers five tools: ts_overview, ts_zoom, ts_find, ts_at and ts_compare. Any LLM sends a tool call and receives a short text answer within the budget." src="docs/images/flow-light.svg">
 </picture>
 
 The full recording never leaves your process. The model only receives the answers to its calls.
@@ -137,7 +147,7 @@ That is the difference to resampling. Same data, same 300 tokens:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/buckets-dark.svg">
-  <img width="100%" alt="Server load with short bursts, described twice in 297 tokens. Fixed buckets smear the bursts, error 0.75. timezoom follows them closely, error 0.10." src="docs/images/buckets-light.svg">
+  <img width="100%" alt="Server load with short bursts, described twice in 295 tokens. Fixed buckets smear the bursts, error 0.82. timezoom follows them closely, error 0.10." src="docs/images/buckets-light.svg">
 </picture>
 
 ### Nothing is written twice
@@ -298,7 +308,7 @@ How much of the signal survives in a 1,000-token timeline?
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/loss-dark.svg">
-  <img width="100%" alt="Error at equal token cost, lower is better. Vehicle day: timezoom 0.17, fixed buckets 0.41. Server load: 0.13 and 0.56. Random walk: 0.10 and 0.16. Steady sine: 0.16 and 0.20." src="docs/images/loss-light.svg">
+  <img width="100%" alt="Error at equal token cost, lower is better. Vehicle day: timezoom 0.18, fixed buckets 0.41. Server load: 0.13 and 0.57. Random walk: 0.10 and 0.16. Steady sine: 0.16 and 0.20." src="docs/images/loss-light.svg">
 </picture>
 
 The advantage is large when activity comes in bursts and small when a signal changes steadily.
@@ -330,25 +340,32 @@ The essentials. The [documentation](docs/README.md) covers data formats, the ans
 
 | Method | Purpose |
 |---|---|
-| `Lens(data, units, tz, budget, count_tokens)` | Load a DataFrame or `{name: (times, values)}` |
+| `Lens(data, units, tz, budget, count_tokens)` | Load a DataFrame, a Series or `{name: (times, values)}` |
+| `LazyLens(load, params, signals)` | The same tools, but your function [loads the data on demand](docs/loading-on-demand.md) |
 | `overview(signals)` | Statistics and timeline of the whole recording |
 | `zoom(start, end, signals)` | The same for a window; raw samples once they fit |
 | `find(signal, op, value, min_duration, start, end)` | Every interval where a condition holds |
+| `at(time, signals)` | The value of every signal at one moment, also `"max speed"` |
 | `compare(start, end, baseline_start, baseline_end, signals)` | Shifts against a baseline, largest first |
 | `tools(provider)` | Tool definitions for a provider |
 | `call(name, arguments)` | Run a tool call; errors come back as text |
 
-The first four also accept `budget=` for a single call.
+`overview` to `compare` also accept `budget=` for a single call.
 
-**Times** can be `datetime` objects, ISO-8601, `start+30m`, `end-2h`, or `HH:MM` when it is unambiguous.
+**Times** can be `datetime` objects, ISO-8601, a date for the whole day, `start+30m`, `end-1h30m`, or `HH:MM`
+when it is unambiguous. `now` means the end of the data.
 Timestamps without a time zone are read as wall-clock time in `tz` (default UTC). Numeric timestamps are epoch
 seconds.
+
+**Special data:** `hold` for signals [recorded only when they change](docs/loading-data.md#signals-recorded-only-when-they-change),
+`axis="step"` for [training runs](docs/loading-data.md#steps-instead-of-times), `precision` against
+[float noise](docs/loading-data.md#rounding).
 
 ## Limits
 
 - **Events need aggregation first.** Orders, payments or clicks are not measurements. Resample them to counts and
   sums, as shown in [Loading data](docs/loading-data.md#events-aggregate-them-first).
-- Data must fit in memory. Query your database first, then build a `Lens`.
+- The data of one answer must fit in memory. [`LazyLens`](docs/loading-on-demand.md) queries it when the model asks.
 - `compare` reports shifts in baseline standard deviations. That ranks signals; it is not a significance test.
 - There is no forecasting and no automatic diagnosis. The model does the reasoning.
 - If you need arbitrary analysis, let the model write code in a sandbox. `timezoom` is for cases where you want
@@ -380,6 +397,9 @@ ruff check . && ruff format --check . && mypy && pytest
 | `budget.py` | Token limit, and the search for the most detail that fits |
 | `timestamps.py`, `time_parsing.py`, `formatting.py` | Time conversion, time expressions, numbers and clocks |
 | `tools.py` | Tool definitions per provider, and execution of calls |
+| `axis.py` | Times or steps: reading and writing positions |
+| `peers.py` | The odd one out among similar signals |
+| `lazy.py` | Loading on demand |
 | `langchain.py` | LangChain tools |
 | `cli.py`, `mcp_server.py` | Command line and MCP server |
 

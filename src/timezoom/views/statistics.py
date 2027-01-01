@@ -4,22 +4,20 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import tzinfo
 
 import numpy as np
 
+from ..axis import Axis
 from ..budget import TokenBudget
 from ..formatting import (
     TimeFormatter,
     decimals_for,
-    format_duration,
     format_exact,
-    format_holes,
     format_number,
-    standalone_clock,
 )
 from ..series import Series, shared_holes
 from ..timestamps import Window
+from .silence import describe_holes
 
 _STATES_LISTED = 4
 _OMITTED_NAMES_SHARE = 6  # names of omitted signals may use 1/6 of the budget
@@ -36,12 +34,12 @@ class StatisticsView:
 
     @classmethod
     def create(
-        cls, heading: str, signals: Sequence[Series], window: Window, tz: tzinfo, budget: TokenBudget
+        cls, heading: str, signals: Sequence[Series], window: Window, axis: Axis, budget: TokenBudget
     ) -> StatisticsView:
         shared = shared_holes(signals, window)
         if shared:  # state them once instead of once per signal
-            heading += f"\nAll signals: {'; '.join(format_holes(shared, standalone_clock(signals, tz)))}"
-        lines = [_describe(signal, window, tz, with_holes=not shared) for signal in signals]
+            heading += f"\nAll signals: {'; '.join(describe_holes(shared, signals, axis))}"
+        lines = [_describe(signal, window, axis, with_holes=not shared) for signal in signals]
         return cls(heading, [signal.name for signal in signals], lines, budget)
 
     def render(self, count: int) -> str:
@@ -58,22 +56,24 @@ class StatisticsView:
         return f"({len(names)} more signals not listed; name them to see them)"
 
 
-def _describe(signal: Series, window: Window, tz: tzinfo, with_holes: bool) -> str:
+def _describe(signal: Series, window: Window, axis: Axis, with_holes: bool) -> str:
     if not len(signal):
         return f"- {signal.title}: no samples"
-    format_time = standalone_clock([signal], tz)
-    facts = [_sampling(signal), *_value_facts(signal, format_time)]
+    format_time = axis.standalone_clock([signal])
+    facts = [_sampling(signal, axis), *_value_facts(signal, format_time)]
     if with_holes:
-        facts += format_holes(signal.holes(window), format_time)
+        facts += describe_holes(signal.holes(window), [signal], axis)
     if signal.missing:
         facts.append(f"{signal.missing} missing values ignored")
     return f"- {signal.title}: {'; '.join(facts)}"
 
 
-def _sampling(signal: Series) -> str:
+def _sampling(signal: Series, axis: Axis) -> str:
+    if signal.held_until is not None:
+        return f"n={signal.recorded}, each value lasts until the next"
     if len(signal) == 1:
         return "n=1"
-    return f"n={len(signal)} every ~{format_duration(np.median(np.diff(signal.times)))}"
+    return f"n={len(signal)} every ~{axis.format_duration(np.median(np.diff(signal.times)))}"
 
 
 def _value_facts(signal: Series, format_time: TimeFormatter) -> list[str]:
@@ -87,7 +87,7 @@ def _value_facts(signal: Series, format_time: TimeFormatter) -> list[str]:
     return [
         f"min {format_exact(values[lowest])} @{format_time(signal.times[lowest])}",
         f"max {format_exact(values[highest])} @{format_time(signal.times[highest])}",
-        f"mean {format_number(values.mean(), decimals_for(signal.spread))}",
+        f"mean {format_number(signal.mean(), decimals_for(signal.spread))}",
         f"first {format_exact(values[0])}",
         f"last {format_exact(values[-1])}",
     ]

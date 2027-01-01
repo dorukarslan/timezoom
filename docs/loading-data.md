@@ -13,6 +13,8 @@ index = pd.date_range("2026-01-01 08:00", periods=4, freq="min")
 lens = Lens(pd.DataFrame({"temperature": [20.5, 20.7, 21.0, 21.4]}, index=index))
 ```
 
+A single pandas `Series` works too. Its name becomes the name of the signal.
+
 **A mapping of `name: (times, values)`**, without pandas. Use it when signals have different sampling rates:
 
 ```python
@@ -24,7 +26,10 @@ lens = Lens(
 )
 ```
 
-All data must fit in memory. Query your database first, then build a `Lens` from the result.
+Instead of `(times, values)`, each entry can be a pandas `Series`.
+
+All data must fit in memory. Query your database first, then build a `Lens` from the result. If only the conversation
+tells what to query, use a [`LazyLens`](loading-on-demand.md).
 
 ## Times
 
@@ -98,11 +103,80 @@ recordings yourself too.
 A numeric code such as `0`, `1`, `2` for a mode is treated as a measurement. Convert it to strings if a mean makes
 no sense for it.
 
+### Rounding
+
+Sensors often store 0.1 as `0.10000000149011612`, which costs tokens and means nothing. `precision` rounds all values to
+that many decimals when they are loaded; `precision={"temperature": 1}` rounds single signals. Searches then use the
+rounded values, so a condition never contradicts what the answer shows.
+
+```python
+import numpy as np
+
+raw = np.array([0.1, 0.2, 0.3], dtype="float32")
+print(Lens({"x": ([0, 1, 2], raw)}, precision=3).overview().splitlines()[1])
+```
+
+```text
+- x: n=3 every ~1s; min 0.1 @00:00:00; max 0.3 @00:00:02; mean 0.2; first 0.1; last 0.3
+```
+
+## Signals recorded only when they change
+
+Home automation, PLCs and many IoT devices store a value only when it changes. Name such signals in `hold`, or use
+`hold=True` for all of them:
+
+```python
+changes = {"door": ([0, 3600, 3660], ["closed", "open", "closed"])}
+lens = Lens(changes, hold=["door"], period=("1970-01-01T00:00", "1970-01-01T02:00"))
+print(lens.find("door", "==", "open"))
+print(lens.at("start+30m"))
+```
+
+```text
+door == open | 1970-01-01 00:00:00 to 1970-01-01 02:00:00 (UTC, 2h)
+1 interval(s), total 1m, 3 samples checked
+start|end|duration
+1970-01-01 01:00|01:01|1m
+At 1970-01-01 00:30:00 (UTC)
+Each value is the last sample at or before this moment; @ gives its time if it is earlier
+signal|value
+door|closed @00:00
+```
+
+Each value then lasts until the next one. Means, percentiles and shares are weighted by time, and silence is not a gap. A
+missing value such as `None` ends the last one: from then on the value is unknown.
+
+**Use this only if the source really works that way.** A held signal cannot show that a sensor died, because silence means
+"unchanged".
+
+## Steps instead of times
+
+A DataFrame that pandas numbers 0, 1, 2, ... has steps instead of times, for example a training run. For other whole
+numbers pass `axis="step"`. If a column seems to hold times, `Lens` asks for a `DatetimeIndex` instead of counting rows:
+
+```python
+steps = range(0, 5000, 100)
+run = Lens({"loss": (steps, [1 / (1 + step / 500) for step in steps])}, axis="step", precision=3)
+print(run.find("loss", "<", 0.1))
+```
+
+```text
+loss < 0.1 | step 0 to 4900 (4900 steps)
+1 interval(s), total 300 steps, 50 samples checked
+start|end|duration|low
+4600|4900|300 steps|0.093
+```
+
+Positions are written as `1200`, `start+500` or `end-1000`, and `min_duration` counts steps.
+
 ## Gaps
 
 A silence of more than 10 times a signal's usual sampling distance is reported as a data gap. This includes a signal
 that starts late or stops early: `no data after 08:59:59 (1h)`. `find` never claims
 that a condition held during a gap.
+
+A `Lens` only knows its data. If you queried a fixed period, pass it as `period=(start, end)`: then silence between the
+edges of the period and the data is reported too, and `start` and `end` mean the edges of the period.
 
 ## Events: aggregate them first
 
